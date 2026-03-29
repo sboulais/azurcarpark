@@ -75,13 +75,29 @@ public class MySqlContainerIntegrationTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", mysql::getJdbcUrl);
-        // ...
+        registry.add("spring.datasource.username", mysql::getUsername);
+        registry.add("spring.datasource.password", mysql::getPassword);
     }
 }
 ```
 
 - Profil `test` active Flyway et désactive `show-sql`.
 - Docker est requis pour faire tourner les tests Testcontainers.
+
+### Tests unitaires (modules métier)
+
+`GlobalExceptionHandlerTest` (`azurcarpark-common`) illustre le modèle à suivre dans les modules métier : MockMvc en mode **standalone** (sans contexte Spring Boot, sans base de données, sans `@SpringBootTest`).
+
+```java
+@BeforeEach
+void setUp() {
+    mockMvc = MockMvcBuilders
+            .standaloneSetup(new TestController())
+            .setControllerAdvice(new GlobalExceptionHandler())
+            .setValidator(validator)
+            .build();
+}
+```
 
 ---
 
@@ -91,6 +107,38 @@ public class MySqlContainerIntegrationTest {
 - Nouveau code métier → créer le bean dans le module fonctionnel correspondant, **pas dans `azurcarpark-boot`**.
 - Les classes partagées (exceptions, DTOs communs) vont dans `azurcarpark-common`.
 - Le package racine est `com.azurcarpark.demo` suivi du nom du module (ex. `com.azurcarpark.demo.common`).
+
+---
+
+## Gestion des erreurs
+
+Toutes les réponses d'erreur API sont centralisées dans `GlobalExceptionHandler` (`@RestControllerAdvice`, `azurcarpark-common`). Ne pas lever de `RuntimeException` brute — utiliser la hiérarchie ci-dessous.
+
+### Hiérarchie d'exceptions (`sealed class`)
+
+`AzurCarParkException` est une `sealed class` ; ses quatre sous-types directs sont :
+
+| Exception | HTTP | Usage |
+|---|---|---|
+| `ResourceNotFoundException` | 404 | Ressource introuvable |
+| `BusinessConflictException` | 409 | Conflit métier |
+| `FunctionalValidationException` | 400 | Validation fonctionnelle explicite (hors `@Valid`) |
+| `TechnicalException` | 500 | Erreur technique — le message interne n'est **jamais** exposé au client |
+
+```java
+// Exemples d'usage
+throw new ResourceNotFoundException(ErrorCode.PARKING_NOT_FOUND, "Parking introuvable.");
+throw new BusinessConflictException(ErrorCode.PARKING_CODE_ALREADY_EXISTS, "Un parking avec ce code existe déjà.");
+```
+
+### Contrat JSON — `ApiErrorResponse`
+
+Record immuable (`azurcarpark-common/…/error/ApiErrorResponse.java`) renvoyé pour toutes les erreurs :
+`timestamp`, `status`, `error`, `code` (`ErrorCode`), `message`, `path`, `details` (liste de `ApiFieldError` pour les erreurs `@Valid`).
+
+### Ajouter un code d'erreur
+
+Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/ErrorCode.java`), dans la catégorie correspondante (Validation / Conflits métier / Ressources absentes / Sécurité / Technique).
 
 ---
 
