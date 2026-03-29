@@ -15,6 +15,7 @@ public enum ErrorCode {
     PARKING_NOT_FOUND,
 
     // --- Sécurité ---
+    UNAUTHORIZED,
     ACCESS_DENIED,
 
     // --- Erreurs techniques ---

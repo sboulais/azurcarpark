@@ -37,6 +37,9 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 
 # Lancer les tests d'intégration (Testcontainers — nécessite Docker)
 ./mvnw verify -pl azurcarpark-boot
+
+# Appliquer les migrations Flyway manuellement vers la base locale
+./mvnw flyway:migrate -pl azurcarpark-boot
 ```
 
 ---
@@ -53,7 +56,9 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 - Identifiant externe : `public_id CHAR(36)` (UUID) — exposé dans les APIs.
 - Verrouillage optimiste : colonne `version BIGINT DEFAULT 0`.
 - Horodatage automatique : `created_at` / `updated_at TIMESTAMP`.
+- Activation logique : `is_active BOOLEAN NOT NULL DEFAULT TRUE`.
 - Par défaut : `country_code = 'FR'`, `timezone = 'Europe/Paris'`.
+- Nommage des contraintes : `pk_<table>` (clé primaire), `uk_<table>_<champ>` (unicité).
 
 ---
 
@@ -131,10 +136,29 @@ throw new ResourceNotFoundException(ErrorCode.PARKING_NOT_FOUND, "Parking introu
 throw new BusinessConflictException(ErrorCode.PARKING_CODE_ALREADY_EXISTS, "Un parking avec ce code existe déjà.");
 ```
 
+### Handlers supplémentaires dans `GlobalExceptionHandler`
+
+Au-delà des 4 exceptions métier, le handler centralise également :
+
+| Exception capturée | HTTP | Déclencheur |
+|---|---|---|
+| `MethodArgumentNotValidException` | 400 | `@Valid` sur un `@RequestBody` |
+| `ConstraintViolationException` | 400 | `@Validated` sur `@RequestParam` / `@PathVariable` |
+| `AccessDeniedException` | 403 | Accès refusé par Spring Security |
+| `Exception` (fallback) | 500 | Toute erreur inattendue |
+
 ### Contrat JSON — `ApiErrorResponse`
 
 Record immuable (`azurcarpark-common/…/error/ApiErrorResponse.java`) renvoyé pour toutes les erreurs :
 `timestamp`, `status`, `error`, `code` (`ErrorCode`), `message`, `path`, `details` (liste de `ApiFieldError` pour les erreurs `@Valid`).
+
+Deux factory methods :
+- `ApiErrorResponse.of(status, error, code, message, path)` — sans détails de champs.
+- `ApiErrorResponse.withDetails(status, error, code, message, path, List<ApiFieldError>)` — avec détails (chaque `ApiFieldError` porte `field`, `rejectedValue`, `message`).
+
+> **Sérialisation JSON** : tout contexte manipulant `ApiErrorResponse` doit configurer l'`ObjectMapper` avec `JavaTimeModule` et `WRITE_DATES_AS_TIMESTAMPS=false` pour que le champ `timestamp` (`Instant`) soit sérialisé en ISO-8601. Voir `SecurityConfigTest.MinimalWebConfig` pour le modèle de bean.
+
+> **Bean `ObjectMapper` obligatoire** : Spring Boot 4.x embarque Jackson 3.x (`tools.jackson.core`), mais `azurcarpark-common` et `azurcarpark-securite` utilisent Jackson 2.x (`com.fasterxml.jackson.core`). Spring Boot ne fournit **pas** automatiquement un bean `com.fasterxml.jackson.databind.ObjectMapper`. Ce bean est déclaré explicitement dans `azurcarpark-boot/…/config/JacksonConfig.java` — **ne pas le supprimer**, l'application ne démarre plus sans lui.
 
 ### Ajouter un code d'erreur
 
@@ -146,4 +170,56 @@ Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/Err
 
 - `azurcarpark-integration` : clients **SOAP** vers des partenaires externes. Tout appel sortant passe par ce module.
 - Flyway Maven plugin configuré dans `azurcarpark-boot/pom.xml` pour les migrations manuelles vers une base locale.
+
+---
+
+## Sécurité (P1.004)
+
+Socle de sécurité dans `azurcarpark-securite`, assemblé automatiquement via le scan Spring Boot (`com.azurcarpark.demo.securite.*`).
+
+### Stratégie
+- **Spring Security 7** + **HTTP Basic** stateless (pas de session, CSRF désactivé).
+- Utilisateurs de démonstration en mémoire (`DemoUserDetailsService`).
+- Erreurs `401`/`403` conformes au contrat JSON `ApiErrorResponse` (P1.003).
+
+### Structure du module `azurcarpark-securite`
+
+```text
+com.azurcarpark.demo.securite
+├── config/   SecurityConfig          — SecurityFilterChain, règles d'autorisation
+├── auth/     SecurityUsersConfig     — @Bean PasswordEncoder (BCrypt)
+│             DemoUserDetailsService  — utilisateurs en mémoire
+├── handler/  RestAuthenticationEntryPoint — réponse 401 (format ApiErrorResponse)
+│             RestAccessDeniedHandler       — réponse 403 (format ApiErrorResponse)
+└── model/    SecurityRole            — enum READONLY / MANAGER / ADMIN
+```
+
+`SecurityRole` expose deux méthodes utilitaires :
+- `roleName()` → `"ADMIN"` — à utiliser avec `hasAnyRole(SecurityRole.ADMIN.roleName())`.
+- `authority()` → `"ROLE_ADMIN"` — forme complète avec préfixe Spring Security.
+
+### Utilisateurs de démonstration
+
+| Identifiant | Mot de passe   | Rôle       |
+|-------------|----------------|------------|
+| `admin`     | `admin123`     | `ADMIN`    |
+| `manager`   | `manager123`   | `MANAGER`  |
+| `readonly`  | `readonly123`  | `READONLY` |
+
+### Règles d'autorisation
+
+| Méthode    | Chemin        | Rôles autorisés              |
+|------------|---------------|------------------------------|
+| `GET`      | `/api/**`     | `READONLY`, `MANAGER`, `ADMIN` |
+| `POST`     | `/api/**`     | `MANAGER`, `ADMIN`            |
+| `PUT`      | `/api/**`     | `MANAGER`, `ADMIN`            |
+| `DELETE`   | `/api/**`     | `ADMIN`                       |
+| `GET`      | `/actuator/health` | public (sans auth)       |
+
+### Tests de sécurité (`SecurityConfigTest`)
+
+Contexte minimal `@ExtendWith(SpringExtension.class)` + `@WebAppConfiguration` + `@ContextConfiguration` — sans `@SpringBootApplication`, sans base de données.
+
+- **`httpBasic(user, pwd)`** → teste l'authentification réelle (credentials valides/invalides).
+- **`@WithMockUser(roles = "...")`** → teste les règles d'autorisation (contexte pré-injecté, fiable en Spring Security 7).
 
