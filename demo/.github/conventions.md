@@ -191,6 +191,11 @@ public enum ReservationStatus {
 }
 ```
 
+## 5 bis. Conventions de codage Java
+- Le code doit être optimisé et pleinement exploiter la syntax de Java 21.
+- Les classes et les méthodes doivent être documentés.
+- Grouper les imports, en premier les imports de Java standard, puis les imports de tiers, et enfin les imports du projet.
+
 ---
 
 ## 6. Suffixes et conventions de classes par responsabilité

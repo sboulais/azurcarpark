@@ -1,0 +1,1 @@
+Tous les développements devront être optimisés pour Java 21.

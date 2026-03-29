@@ -1,0 +1,23 @@
+package com.azurcarpark.demo.common.error;
+
+/**
+ * Codes d'erreur applicatifs stables exposés dans les réponses API et les logs.
+ */
+public enum ErrorCode {
+
+    // --- Validation ---
+    VALIDATION_ERROR,
+
+    // --- Conflits métier ---
+    PARKING_CODE_ALREADY_EXISTS,
+
+    // --- Ressources absentes ---
+    PARKING_NOT_FOUND,
+
+    // --- Sécurité ---
+    ACCESS_DENIED,
+
+    // --- Erreurs techniques ---
+    INTERNAL_ERROR
+}
+
