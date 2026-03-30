@@ -1,6 +1,6 @@
 # AGENTS.md — AzurCarPark
 
-Application de gestion des parkings de la métropole de Nice (Java 21 + Spring Boot 4).
+Application de gestion des parkings de la métropole de Nice (Java 21 + Spring Boot 4.0.4).
 
 ---
 
@@ -20,6 +20,15 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 | `azurcarpark-boot` | Assembly Spring Boot : dépend de tous les modules, produit le JAR exécutable |
 
 > **Règle de dépendance** : seul `azurcarpark-boot` dépend des autres modules. Les modules métier ne se dépendent pas entre eux (sauf via `azurcarpark-common`).
+
+> **Scaffold** : `azurcarpark-referentiel` possède une arborescence de packages pré-créée mais vide :
+> ```text
+> com.azurcarpark.demo.referentiel
+> ├── model/       — entités JPA (à implémenter)
+> ├── repository/  — repositories Spring Data (à implémenter)
+> └── service/     — services métier (à implémenter)
+> ```
+> Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
 ---
 
@@ -134,6 +143,8 @@ Toutes les réponses d'erreur API sont centralisées dans `GlobalExceptionHandle
 // Exemples d'usage
 throw new ResourceNotFoundException(ErrorCode.PARKING_NOT_FOUND, "Parking introuvable.");
 throw new BusinessConflictException(ErrorCode.PARKING_CODE_ALREADY_EXISTS, "Un parking avec ce code existe déjà.");
+// TechnicalException accepte un Throwable cause pour wrapper les exceptions techniques
+throw new TechnicalException(ErrorCode.INTERNAL_ERROR, "Erreur lors de l'appel externe.", cause);
 ```
 
 ### Handlers supplémentaires dans `GlobalExceptionHandler`
@@ -215,6 +226,7 @@ com.azurcarpark.demo.securite
 | `PUT`      | `/api/**`     | `MANAGER`, `ADMIN`            |
 | `DELETE`   | `/api/**`     | `ADMIN`                       |
 | `GET`      | `/actuator/health` | public (sans auth)       |
+| `*`        | `/**` (autres) | tout utilisateur authentifié |
 
 ### Tests de sécurité (`SecurityConfigTest`)
 
@@ -222,4 +234,80 @@ Contexte minimal `@ExtendWith(SpringExtension.class)` + `@WebAppConfiguration` +
 
 - **`httpBasic(user, pwd)`** → teste l'authentification réelle (credentials valides/invalides).
 - **`@WithMockUser(roles = "...")`** → teste les règles d'autorisation (contexte pré-injecté, fiable en Spring Security 7).
+
+---
+
+## Audit (P1.005)
+
+Socle d'audit dans `azurcarpark-common`, assemblé automatiquement via le scan Spring Boot (`com.azurcarpark.demo.common.audit.*`).
+
+### Objectif
+- Tracer les opérations métier sensibles (création, modification de statut, émission financière, rejeu de flux).
+- Alimenter automatiquement les champs d'audit sur les entités JPA critiques.
+- Corréler les logs techniques et fonctionnels via un identifiant de requête.
+
+### Structure du package `com.azurcarpark.demo.common.audit`
+
+```text
+com.azurcarpark.demo.common.audit
+├── config/   JpaAuditingConfig       — @EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")
+├── model/    AuditableEntity         — @MappedSuperclass : createdAt, updatedAt, createdBy, updatedBy
+│             AuditEvent              — record immuable représentant un événement d'audit fonctionnel
+├── service/  AuditService            — journalise les AuditEvent en log structuré
+├── web/      CorrelationIdFilter     — OncePerRequestFilter : gère le X-Correlation-ID
+└── support/  AuditorAwareImpl        — AuditorAware<String> : utilisateur courant ou "system"
+              CorrelationIdHolder     — ThreadLocal : accès au correlationId hors contexte web
+```
+
+### Entités auditées
+
+Toute entité critique doit étendre `AuditableEntity` et posséder les quatre colonnes SQL correspondantes (migration Flyway requise) :
+
+| Colonne SQL    | Champ Java    | Rempli par                     |
+|----------------|---------------|--------------------------------|
+| `created_at`   | `createdAt`   | Spring Data JPA Auditing       |
+| `updated_at`   | `updatedAt`   | Spring Data JPA Auditing       |
+| `created_by`   | `createdBy`   | `AuditorAwareImpl`             |
+| `updated_by`   | `updatedBy`   | `AuditorAwareImpl`             |
+
+> **Migration Flyway** : ajouter `created_by VARCHAR(100) NOT NULL DEFAULT 'system'` et `updated_by VARCHAR(100) NOT NULL DEFAULT 'system'` à chaque table correspondante avant d'étendre `AuditableEntity`.
+
+### Audit fonctionnel — `AuditService`
+
+```java
+// Émettre un événement de succès
+auditService.record(AuditEvent.success(
+    "ENTITY_CREATED", "REFERENTIEL", "PARKING",
+    entity.getId().toString(), entity.getPublicId(),
+    "CREATE", performedBy, CorrelationIdHolder.get(), "Création d'un parking"));
+
+// Émettre un événement d'échec
+auditService.record(AuditEvent.failure(
+    "STATUS_CHANGED", "REFERENTIEL", "PARKING",
+    entityId, publicId, "DEACTIVATE", performedBy,
+    CorrelationIdHolder.get(), "Désactivation échouée"));
+```
+
+Format de log produit :
+```text
+AUDIT_EVENT=ENTITY_CREATED domain=REFERENTIEL entityType=PARKING entityId=1
+  entityPublicId=pk-uuid-123 action=CREATE user=manager
+  outcome=SUCCESS correlationId=abc-123 message="Création d'un parking"
+```
+
+### Corrélation des requêtes — `CorrelationIdFilter`
+
+- En-tête entrant/sortant : `X-Correlation-ID`
+- Clé MDC : `correlationId` (disponible dans tous les appenders de logs)
+- Thread-local : `CorrelationIdHolder.get()` (accessible dans les services sans injection)
+- Si l'en-tête est absent → UUID v4 généré automatiquement
+- Les handlers sécurité (`RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`) lisent ce holder pour corréler les événements 401/403
+
+### `AuditorAwareImpl` — utilisateur courant
+
+| Contexte                          | Valeur retournée         |
+|-----------------------------------|--------------------------|
+| Utilisateur authentifié           | `authentication.getName()` |
+| Utilisateur anonyme (`anonymousUser`) | `"system"`           |
+| Aucun contexte de sécurité        | `"system"`               |
 

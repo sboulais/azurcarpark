@@ -1,5 +1,6 @@
 package com.azurcarpark.demo.securite.handler;
 
+import com.azurcarpark.demo.common.audit.support.CorrelationIdHolder;
 import com.azurcarpark.demo.common.error.ApiErrorResponse;
 import com.azurcarpark.demo.common.error.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,8 +59,9 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
                 ? SecurityContextHolder.getContext().getAuthentication().getName()
                 : "anonymous";
 
-        log.warn("SECURITY_EVENT=ACCESS_DENIED outcome=DENIED method={} path={} user={} code=ACCESS_DENIED correlationId=n/a message=\"Droits insuffisants pour accéder à la ressource\"",
-                request.getMethod(), request.getRequestURI(), username);
+        final String correlationId = CorrelationIdHolder.get() != null ? CorrelationIdHolder.get() : "n/a";
+        log.warn("SECURITY_EVENT=ACCESS_DENIED outcome=DENIED method={} path={} user={} code=ACCESS_DENIED correlationId={} message=\"Droits insuffisants pour accéder à la ressource\"",
+                request.getMethod(), request.getRequestURI(), username, correlationId);
 
         final ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.FORBIDDEN.value(),

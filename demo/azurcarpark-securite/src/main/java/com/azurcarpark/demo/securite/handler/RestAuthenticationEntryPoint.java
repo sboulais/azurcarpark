@@ -1,5 +1,6 @@
 package com.azurcarpark.demo.securite.handler;
 
+import com.azurcarpark.demo.common.audit.support.CorrelationIdHolder;
 import com.azurcarpark.demo.common.error.ApiErrorResponse;
 import com.azurcarpark.demo.common.error.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,8 +54,9 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
             final HttpServletResponse response,
             final AuthenticationException authException) throws IOException {
 
-        log.warn("SECURITY_EVENT=UNAUTHORIZED_ACCESS outcome=FAILED method={} path={} user=anonymous code=UNAUTHORIZED correlationId=n/a message=\"Accès non authentifié à un endpoint protégé\"",
-                request.getMethod(), request.getRequestURI());
+        final String correlationId = CorrelationIdHolder.get() != null ? CorrelationIdHolder.get() : "n/a";
+        log.warn("SECURITY_EVENT=UNAUTHORIZED_ACCESS outcome=FAILED method={} path={} user=anonymous code=UNAUTHORIZED correlationId={} message=\"Accès non authentifié à un endpoint protégé\"",
+                request.getMethod(), request.getRequestURI(), correlationId);
 
         final ApiErrorResponse body = ApiErrorResponse.of(
                 HttpStatus.UNAUTHORIZED.value(),
