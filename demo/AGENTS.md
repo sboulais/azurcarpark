@@ -30,6 +30,21 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 > ```
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
+> **Dépendances manquantes dans `azurcarpark-referentiel/pom.xml`** : le POM actuel ne déclare aucune dépendance. Avant d'implémenter le module, ajouter au minimum `azurcarpark-common` (pour `AuditableEntity`, `ErrorCode`, exceptions) et les starters JPA si des entités sont créées :
+> ```xml
+> <dependency>
+>     <groupId>com.azurcarpark</groupId>
+>     <artifactId>azurcarpark-common</artifactId>
+>     <version>${project.version}</version>
+> </dependency>
+> <!-- Si entités JPA -->
+> <dependency>
+>     <groupId>org.springframework.boot</groupId>
+>     <artifactId>spring-boot-starter-data-jpa</artifactId>
+> </dependency>
+> ```
+> Le répertoire `src/test/java` n'existe pas encore dans `azurcarpark-referentiel` — le créer lors de l'ajout des premiers tests unitaires.
+
 ---
 
 ## Commandes essentielles
@@ -271,6 +286,13 @@ Toute entité critique doit étendre `AuditableEntity` et posséder les quatre c
 | `updated_by`   | `updatedBy`   | `AuditorAwareImpl`             |
 
 > **Migration Flyway** : ajouter `created_by VARCHAR(100) NOT NULL DEFAULT 'system'` et `updated_by VARCHAR(100) NOT NULL DEFAULT 'system'` à chaque table correspondante avant d'étendre `AuditableEntity`.
+>
+> **État actuel de `V1__Create_parking_table.sql`** : la table `parking` possède déjà `created_at` et `updated_at`, mais **pas** `created_by` ni `updated_by`. Une migration `V2__Add_audit_columns_parking.sql` est donc requise avant que `Parking` puisse étendre `AuditableEntity` :
+> ```sql
+> ALTER TABLE parking
+>     ADD COLUMN created_by VARCHAR(100) NOT NULL DEFAULT 'system',
+>     ADD COLUMN updated_by VARCHAR(100) NOT NULL DEFAULT 'system';
+> ```
 
 ### Audit fonctionnel — `AuditService`
 
