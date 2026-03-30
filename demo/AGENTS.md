@@ -24,9 +24,15 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 > **Scaffold** : `azurcarpark-referentiel` possède une arborescence de packages pré-créée mais vide :
 > ```text
 > com.azurcarpark.demo.referentiel
-> ├── model/       — entités JPA (à implémenter)
-> ├── repository/  — repositories Spring Data (à implémenter)
-> └── service/     — services métier (à implémenter)
+> ├── controller/  ParkingController  — CRUD REST /api/v1/parkings (implémenté P1.006)
+> ├── model/       Parking            — entité JPA (implémentée P1.006)
+> │               dto/
+> │                   CreateParkingRequest  — record @Valid
+> │                   UpdateParkingRequest  — record @Valid
+> │                   ParkingResponse       — record immuable exposé en API
+> ├── repository/  ParkingRepository  — JpaRepository (implémenté P1.006)
+> └── service/     ParkingService     — logique métier + audit (implémenté P1.006)
+>                  ParkingMapper      — conversion Parking → ParkingResponse (package-private)
 > ```
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
@@ -196,6 +202,77 @@ Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/Err
 
 - `azurcarpark-integration` : clients **SOAP** vers des partenaires externes. Tout appel sortant passe par ce module.
 - Flyway Maven plugin configuré dans `azurcarpark-boot/pom.xml` pour les migrations manuelles vers une base locale.
+
+---
+
+## Référentiel — CRUD Parking (P1.006)
+
+Module `azurcarpark-referentiel` — première feature métier, connecte toutes les couches P1.003–005.
+
+### Endpoints REST
+
+| Méthode   | Chemin                        | Rôles autorisés              | Réponse                          |
+|-----------|-------------------------------|------------------------------|----------------------------------|
+| `POST`    | `/api/v1/parkings`            | `MANAGER`, `ADMIN`           | `201 Created` + `ParkingResponse` + `Location` |
+| `GET`     | `/api/v1/parkings`            | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `Page<ParkingResponse>` |
+| `GET`     | `/api/v1/parkings/{publicId}` | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `ParkingResponse`     |
+| `PUT`     | `/api/v1/parkings/{publicId}` | `MANAGER`, `ADMIN`           | `200 OK` + `ParkingResponse`     |
+| `DELETE`  | `/api/v1/parkings/{publicId}` | `ADMIN`                      | `204 No Content` (désactivation logique) |
+
+> `DELETE` est une **désactivation logique** (`is_active = false`), pas une suppression physique. Opération irréversible via l'API publique.
+
+### Règles métier
+
+- `code` doit être unique (contrôle via `existsByCode` à la création, `existsByCodeAndPublicIdNot` à la mise à jour).
+- `countryCode` et `timezone` sont optionnels dans les requêtes — le service applique les valeurs par défaut `"FR"` / `"Europe/Paris"` si absents ou vides.
+- `isActive` n'est pas modifiable via `PUT` — passe seulement par `DELETE`.
+- Le `publicId` (UUID v4) est généré par le service à la création ; jamais fourni par le client.
+
+### Migrations Flyway
+
+- `V1__Create_parking_table.sql` — table `parking` initiale (sans colonnes d'audit utilisateur).
+- `V2__Add_audit_columns_parking.sql` — ajoute `created_by` et `updated_by` (prérequis `extends AuditableEntity`).
+
+### Pattern — test unitaire de contrôleur
+
+`ParkingControllerTest` illustre le modèle pour les contrôleurs REST de modules métier :
+
+```java
+// Standalone MockMvc avec PageableHandlerMethodArgumentResolver et ObjectMapper configuré
+mockMvc = MockMvcBuilders
+        .standaloneSetup(new ParkingController(parkingService))
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .setValidator(validator)
+        .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
+        .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+        .build();
+```
+
+> **`Page<T>` en test** : toujours utiliser `new PageImpl<>(list, PageRequest.of(0, 20), total)` — `new PageImpl<>(list)` utilise `Unpaged` dont `getOffset()` lève `UnsupportedOperationException` lors de la sérialisation Jackson.
+
+### Pattern — test unitaire de service
+
+`ParkingServiceTest` illustre le modèle pour les services métier avec audit et contexte de sécurité :
+
+```java
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)  // stubs SecurityContext non utilisés en lecture
+class ParkingServiceTest {
+    @BeforeEach void setUp() {
+        // Simuler un utilisateur authentifié pour resolveCurrentUser()
+        var mockAuth = mock(Authentication.class);
+        when(mockAuth.getName()).thenReturn("manager");
+        when(mockAuth.isAuthenticated()).thenReturn(true);
+        when(mockAuth.getPrincipal()).thenReturn("manager");
+        var ctx = mock(SecurityContext.class);
+        when(ctx.getAuthentication()).thenReturn(mockAuth);
+        SecurityContextHolder.setContext(ctx);
+    }
+    @AfterEach void tearDown() { SecurityContextHolder.clearContext(); }
+}
+```
+
+> L'id technique de l'entité `Parking` n'a pas de setter public (géré par JPA). En test, le définir par réflexion : `Field f = Parking.class.getDeclaredField("id"); f.setAccessible(true); f.set(parking, 1L);`
 
 ---
 
