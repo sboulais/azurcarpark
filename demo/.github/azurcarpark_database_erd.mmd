@@ -1,0 +1,272 @@
+erDiagram
+    PARKING {
+        BIGINT id PK
+        CHAR public_id UK
+        VARCHAR code UK
+        VARCHAR name
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    PARKING_SITE {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT parking_id FK
+        VARCHAR code UK
+        VARCHAR name
+        VARCHAR address_line_1
+        VARCHAR address_line_2
+        VARCHAR postal_code
+        VARCHAR city
+        CHAR country_code
+        VARCHAR timezone
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    PARKING_ZONE {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT parking_site_id FK
+        VARCHAR code
+        VARCHAR name
+        INT capacity
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    SUBSCRIBER {
+        BIGINT id PK
+        CHAR public_id UK
+        VARCHAR subscriber_type
+        VARCHAR first_name
+        VARCHAR last_name
+        VARCHAR company_name
+        VARCHAR email
+        VARCHAR phone
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    SUBSCRIPTION_PLAN {
+        BIGINT id PK
+        CHAR public_id UK
+        VARCHAR code UK
+        VARCHAR name
+        VARCHAR billing_period
+        DECIMAL base_price
+        VARCHAR currency_code
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    SUBSCRIPTION_CONTRACT {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT subscriber_id FK
+        BIGINT subscription_plan_id FK
+        BIGINT parking_site_id FK
+        VARCHAR status
+        DATE start_date
+        DATE end_date
+        DECIMAL subscribed_price
+        VARCHAR currency_code
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    SUBSCRIPTION_STATUS_HISTORY {
+        BIGINT id PK
+        BIGINT subscription_contract_id FK
+        VARCHAR old_status
+        VARCHAR new_status
+        VARCHAR reason
+        TIMESTAMP changed_at
+        VARCHAR changed_by
+    }
+
+    RESERVATION {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT subscriber_id FK
+        BIGINT parking_site_id FK
+        BIGINT parking_zone_id FK
+        BIGINT subscription_contract_id FK
+        VARCHAR status
+        DATETIME start_at
+        DATETIME end_at
+        DECIMAL reserved_price
+        VARCHAR currency_code
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    RESERVATION_STATUS_HISTORY {
+        BIGINT id PK
+        BIGINT reservation_id FK
+        VARCHAR old_status
+        VARCHAR new_status
+        VARCHAR reason
+        TIMESTAMP changed_at
+        VARCHAR changed_by
+    }
+
+    INVOICE {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT subscriber_id FK
+        VARCHAR invoice_number UK
+        VARCHAR status
+        DATE issue_date
+        DATE due_date
+        DECIMAL total_amount
+        VARCHAR currency_code
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    INVOICE_LINE {
+        BIGINT id PK
+        BIGINT invoice_id FK
+        VARCHAR line_type
+        VARCHAR reference_type
+        CHAR reference_public_id
+        VARCHAR label
+        INT quantity
+        DECIMAL unit_amount
+        DECIMAL line_amount
+    }
+
+    PAYMENT {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT invoice_id FK
+        VARCHAR status
+        VARCHAR payment_method
+        DECIMAL amount
+        VARCHAR currency_code
+        TIMESTAMP paid_at
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    PARTNER {
+        BIGINT id PK
+        CHAR public_id UK
+        VARCHAR code UK
+        VARCHAR name
+        VARCHAR soap_endpoint_url
+        BOOLEAN is_active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    PARTNER_EXCHANGE {
+        BIGINT id PK
+        CHAR public_id UK
+        BIGINT partner_id FK
+        VARCHAR flow_type
+        VARCHAR direction
+        VARCHAR status
+        VARCHAR reference_type
+        CHAR reference_public_id
+        VARCHAR correlation_id
+        TIMESTAMP exchanged_at
+        TEXT technical_message
+        TIMESTAMP created_at
+        VARCHAR created_by
+    }
+
+    APP_USER {
+        BIGINT id PK
+        CHAR public_id UK
+        VARCHAR username UK
+        VARCHAR password_hash
+        BOOLEAN is_enabled
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        VARCHAR created_by
+        VARCHAR updated_by
+        BIGINT version
+    }
+
+    APP_ROLE {
+        BIGINT id PK
+        VARCHAR code UK
+        VARCHAR name
+    }
+
+    APP_USER_ROLE {
+        BIGINT app_user_id FK
+        BIGINT app_role_id FK
+    }
+
+    AUDIT_EVENT {
+        BIGINT id PK
+        VARCHAR event_type
+        VARCHAR domain_name
+        VARCHAR entity_type
+        CHAR entity_public_id
+        VARCHAR performed_by
+        VARCHAR outcome
+        VARCHAR correlation_id
+        TIMESTAMP performed_at
+        VARCHAR message
+    }
+
+    PARKING ||--o{ PARKING_SITE : contains
+    PARKING_SITE ||--o{ PARKING_ZONE : contains
+
+    SUBSCRIBER ||--o{ SUBSCRIPTION_CONTRACT : owns
+    SUBSCRIPTION_PLAN ||--o{ SUBSCRIPTION_CONTRACT : applies_to
+    PARKING_SITE ||--o{ SUBSCRIPTION_CONTRACT : scoped_to
+    SUBSCRIPTION_CONTRACT ||--o{ SUBSCRIPTION_STATUS_HISTORY : tracks
+
+    SUBSCRIBER ||--o{ RESERVATION : makes
+    PARKING_SITE ||--o{ RESERVATION : hosts
+    PARKING_ZONE ||--o{ RESERVATION : allocates
+    SUBSCRIPTION_CONTRACT o|--o{ RESERVATION : may_authorize
+    RESERVATION ||--o{ RESERVATION_STATUS_HISTORY : tracks
+
+    SUBSCRIBER ||--o{ INVOICE : billed_to
+    INVOICE ||--|{ INVOICE_LINE : contains
+    INVOICE ||--o{ PAYMENT : receives
+
+    PARTNER ||--o{ PARTNER_EXCHANGE : logs
+    APP_USER ||--o{ APP_USER_ROLE : has
+    APP_ROLE ||--o{ APP_USER_ROLE : grants
