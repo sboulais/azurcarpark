@@ -50,6 +50,12 @@ public class DemoUserDetailsService implements UserDetailsService {
     /**
      * {@inheritDoc}
      *
+     * <p>Retourne une <em>copie défensive</em> de l'objet {@link UserDetails} mis en cache.
+     * Sans cette copie, {@code DaoAuthenticationProvider} appelle {@code eraseCredentials()}
+     * après chaque authentification réussie, ce qui annule le mot de passe directement
+     * sur l'objet stocké dans la {@code Map} — rendant toute authentification ultérieure
+     * impossible sans redémarrage de l'application.
+     *
      * @throws UsernameNotFoundException si l'identifiant est inconnu
      */
     @Override
@@ -60,7 +66,10 @@ public class DemoUserDetailsService implements UserDetailsService {
                     username);
             throw new UsernameNotFoundException("Identifiant inconnu : " + username);
         }
-        return userDetails;
+        // Copie défensive : eraseCredentials() du DaoAuthenticationProvider ne modifie
+        // pas l'objet en cache (dont le mot de passe doit rester disponible pour les
+        // requêtes suivantes).
+        return User.withUserDetails(userDetails).build();
     }
 
     // -------------------------------------------------------------------------

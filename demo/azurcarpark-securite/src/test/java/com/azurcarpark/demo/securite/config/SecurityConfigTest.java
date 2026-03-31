@@ -156,6 +156,22 @@ class SecurityConfigTest {
                 .andExpect(status().isCreated());
     }
 
+    @Test
+    @DisplayName("Deux appels POST consécutifs avec les mêmes credentials → 201 à chaque fois (régression eraseCredentials)")
+    void whenSameCredentialsUsedTwiceConsecutively_thenBothReturn201() throws Exception {
+        // Premier appel — doit réussir
+        mockMvc.perform(post("/api/v1/test")
+                        .with(httpBasic("manager", "manager123")))
+                .andExpect(status().isCreated());
+
+        // Deuxième appel avec les mêmes credentials — sans la copie défensive dans
+        // DemoUserDetailsService, eraseCredentials() aurait annulé le mot de passe
+        // en cache et ce second appel retournerait 401.
+        mockMvc.perform(post("/api/v1/test")
+                        .with(httpBasic("manager", "manager123")))
+                .andExpect(status().isCreated());
+    }
+
     // -------------------------------------------------------------------------
     // Tests — règles d'autorisation (@WithMockUser : contexte pré-authentifié)
     // -------------------------------------------------------------------------

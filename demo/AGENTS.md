@@ -21,22 +21,20 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 
 > **Règle de dépendance** : seul `azurcarpark-boot` dépend des autres modules. Les modules métier ne se dépendent pas entre eux (sauf via `azurcarpark-common`).
 
-> **Scaffold** : `azurcarpark-referentiel` possède une arborescence de packages pré-créée mais vide :
+> **Référentiel** : `azurcarpark-referentiel` est entièrement implémenté (P1.006) :
 > ```text
 > com.azurcarpark.demo.referentiel
-> ├── controller/  ParkingController  — CRUD REST /api/v1/parkings (implémenté P1.006)
-> ├── model/       Parking            — entité JPA (implémentée P1.006)
+> ├── controller/  ParkingController  — CRUD REST /api/v1/parkings
+> ├── model/       Parking            — entité JPA extends AuditableEntity
 > │               dto/
 > │                   CreateParkingRequest  — record @Valid
 > │                   UpdateParkingRequest  — record @Valid
-> │                   ParkingResponse       — record immuable exposé en API
-> ├── repository/  ParkingRepository  — JpaRepository (implémenté P1.006)
-> └── service/     ParkingService     — logique métier + audit (implémenté P1.006)
+> │                   ParkingResponse       — record immuable (inclut les champs d'audit)
+> ├── repository/  ParkingRepository  — JpaRepository<Parking, Long>
+> └── service/     ParkingService     — logique métier + audit
 >                  ParkingMapper      — conversion Parking → ParkingResponse (package-private)
 > ```
-> Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
-
-> **Dépendances manquantes dans `azurcarpark-referentiel/pom.xml`** : le POM actuel ne déclare aucune dépendance. Avant d'implémenter le module, ajouter au minimum `azurcarpark-common` (pour `AuditableEntity`, `ErrorCode`, exceptions) et les starters JPA si des entités sont créées :
+> **Modèle POM pour les nouveaux modules métier** (ex. `azurcarpark-abonnements`) : ajouter au minimum `azurcarpark-common` et les starters JPA si des entités sont créées :
 > ```xml
 > <dependency>
 >     <groupId>com.azurcarpark</groupId>
@@ -49,7 +47,9 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 >     <artifactId>spring-boot-starter-data-jpa</artifactId>
 > </dependency>
 > ```
-> Le répertoire `src/test/java` n'existe pas encore dans `azurcarpark-referentiel` — le créer lors de l'ajout des premiers tests unitaires.
+> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest` et `ParkingServiceTest` (voir patterns dans la section [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006)).
+
+> Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
 ---
 
@@ -102,10 +102,11 @@ Le seul test existant (`MySqlContainerIntegrationTest`) sert de modèle de réf�
 @ActiveProfiles("test")
 public class MySqlContainerIntegrationTest {
     @Container
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:5.7.34")
+    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:9.4")
             .withDatabaseName("azurcarpark")
             .withUsername("azurcarpark")
-            .withPassword("azurcarpark");
+            .withPassword("azurcarpark")
+            .withInitScript("db/testcontainers/init.sql");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -116,8 +117,24 @@ public class MySqlContainerIntegrationTest {
 }
 ```
 
-- Profil `test` active Flyway et désactive `show-sql`.
+- Profil `test` désactive Flyway et désactive `show-sql` — le schéma est créé par `withInitScript`.
+- Script d'initialisation : `azurcarpark-boot/src/test/resources/db/testcontainers/init.sql` — consolide toutes les migrations actives (V1 + V2) en une seule passe exécutée au démarrage du conteneur, **avant** que Spring Boot ne s'y connecte.
+- **Règle de maintenance** : à chaque nouvelle migration Flyway (ex. `V3__...sql`), répercuter les changements DDL dans `init.sql`.
 - Docker est requis pour faire tourner les tests Testcontainers.
+- **Dépendances Testcontainers** : Spring Boot 4.x impose Testcontainers **2.x** via son BOM (`testcontainers.version=2.0.4`). Les noms de modules ont changé — utiliser le préfixe `testcontainers-` ; les versions sont gérées par le BOM, ne pas les déclarer explicitement :
+  ```xml
+  <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-mysql</artifactId>        <!-- et non mysql -->
+      <scope>test</scope>
+  </dependency>
+  <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId> <!-- et non junit-jupiter -->
+      <scope>test</scope>
+  </dependency>
+  ```
+  Les classes (`MySQLContainer`, `@Testcontainers`, `@Container`) conservent les mêmes packages qu'en 1.x.
 
 ### Tests unitaires (modules métier)
 
@@ -133,6 +150,11 @@ void setUp() {
             .build();
 }
 ```
+
+`azurcarpark-common` contient également des tests unitaires sans MockMvc ni contexte Spring illustrant d'autres patterns :
+- `AuditorAwareImplTest` — manipulation directe du `SecurityContextHolder` (pas d'extension Mockito)
+- `CorrelationIdFilterTest` — `MockHttpServletRequest` / `MockHttpServletResponse` / `MockFilterChain`
+- `AuditServiceTest` — instanciation directe du service, vérification via `assertThatNoException`
 
 ---
 
@@ -203,8 +225,6 @@ Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/Err
 - `azurcarpark-integration` : clients **SOAP** vers des partenaires externes. Tout appel sortant passe par ce module.
 - Flyway Maven plugin configuré dans `azurcarpark-boot/pom.xml` pour les migrations manuelles vers une base locale.
 
----
-
 ## Référentiel — CRUD Parking (P1.006)
 
 Module `azurcarpark-referentiel` — première feature métier, connecte toutes les couches P1.003–005.
@@ -273,6 +293,8 @@ class ParkingServiceTest {
 ```
 
 > L'id technique de l'entité `Parking` n'a pas de setter public (géré par JPA). En test, le définir par réflexion : `Field f = Parking.class.getDeclaredField("id"); f.setAccessible(true); f.set(parking, 1L);`
+
+---
 
 ---
 
@@ -364,9 +386,9 @@ Toute entité critique doit étendre `AuditableEntity` et posséder les quatre c
 
 > **Migration Flyway** : ajouter `created_by VARCHAR(100) NOT NULL DEFAULT 'system'` et `updated_by VARCHAR(100) NOT NULL DEFAULT 'system'` à chaque table correspondante avant d'étendre `AuditableEntity`.
 >
-> **État actuel de `V1__Create_parking_table.sql`** : la table `parking` possède déjà `created_at` et `updated_at`, mais **pas** `created_by` ni `updated_by`. Une migration `V2__Add_audit_columns_parking.sql` est donc requise avant que `Parking` puisse étendre `AuditableEntity` :
+> **Migrations appliquées sur `parking`** : `V1__Create_parking_table.sql` crée la table avec `created_at`/`updated_at` ; `V2__Add_audit_columns_parking.sql` ajoute `created_by`/`updated_by` (déjà appliqué). Pour toute nouvelle table auditée, reproduire ce modèle :
 > ```sql
-> ALTER TABLE parking
+> ALTER TABLE <table>
 >     ADD COLUMN created_by VARCHAR(100) NOT NULL DEFAULT 'system',
 >     ADD COLUMN updated_by VARCHAR(100) NOT NULL DEFAULT 'system';
 > ```
@@ -378,8 +400,6 @@ Toute entité critique doit étendre `AuditableEntity` et posséder les quatre c
 auditService.record(AuditEvent.success(
     "ENTITY_CREATED", "REFERENTIEL", "PARKING",
     entity.getId().toString(), entity.getPublicId(),
-    "CREATE", performedBy, CorrelationIdHolder.get(), "Création d'un parking"));
-
 // Émettre un événement d'échec
 auditService.record(AuditEvent.failure(
     "STATUS_CHANGED", "REFERENTIEL", "PARKING",
@@ -392,6 +412,8 @@ Format de log produit :
 AUDIT_EVENT=ENTITY_CREATED domain=REFERENTIEL entityType=PARKING entityId=1
   entityPublicId=pk-uuid-123 action=CREATE user=manager
   outcome=SUCCESS correlationId=abc-123 message="Création d'un parking"
+    "CREATE", performedBy, CorrelationIdHolder.get(), "Création d'un parking"));
+
 ```
 
 ### Corrélation des requêtes — `CorrelationIdFilter`

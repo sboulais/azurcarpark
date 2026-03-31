@@ -22,7 +22,8 @@ public class MySqlContainerIntegrationTest {
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:5.7.34")
             .withDatabaseName("azurcarpark")
             .withUsername("azurcarpark")
-            .withPassword("azurcarpark");
+            .withPassword("azurcarpark")
+            .withInitScript("db/testcontainers/init.sql");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
