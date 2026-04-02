@@ -47,6 +47,27 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 >     <artifactId>spring-boot-starter-data-jpa</artifactId>
 > </dependency>
 > ```
+> **Dépendances de test supplémentaires** pour les modules avec MockMvc standalone + `@Valid` + `SecurityContextHolder` (voir `azurcarpark-referentiel/pom.xml`) :
+> ```xml
+> <!-- LocalValidatorFactoryBean pour @Valid dans les tests de contrôleur standalone -->
+> <dependency>
+>     <groupId>org.springframework.boot</groupId>
+>     <artifactId>spring-boot-starter-validation</artifactId>
+>     <scope>test</scope>
+> </dependency>
+> <!-- SecurityContextHolder dans les tests de service -->
+> <dependency>
+>     <groupId>org.springframework.security</groupId>
+>     <artifactId>spring-security-test</artifactId>
+>     <scope>test</scope>
+> </dependency>
+> <!-- Servlet API pour MockMvc standalone -->
+> <dependency>
+>     <groupId>jakarta.servlet</groupId>
+>     <artifactId>jakarta.servlet-api</artifactId>
+>     <scope>test</scope>
+> </dependency>
+> ```
 > Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest` et `ParkingServiceTest` (voir patterns dans la section [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006)).
 
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
@@ -223,6 +244,8 @@ Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/Err
 ## Points d'intégration externes
 
 - `azurcarpark-integration` : clients **SOAP** vers des partenaires externes. Tout appel sortant passe par ce module.
+- `SoapExchangeLogger` (`azurcarpark-integration/…/log/`) : service de journalisation des échanges SOAP — à appeler après chaque appel partenaire.
+- `SoapExchange` : record immuable portant les champs `partner`, `operationType`, `direction` (`IN`/`OUT`), `statusCode`, `durationMs`, `correlationId`, `result` (`SUCCESS`/`FAILURE`), `errorMessage`.
 - Flyway Maven plugin configuré dans `azurcarpark-boot/pom.xml` pour les migrations manuelles vers une base locale.
 
 ## Référentiel — CRUD Parking (P1.006)
@@ -234,7 +257,7 @@ Module `azurcarpark-referentiel` — première feature métier, connecte toutes 
 | Méthode   | Chemin                        | Rôles autorisés              | Réponse                          |
 |-----------|-------------------------------|------------------------------|----------------------------------|
 | `POST`    | `/api/v1/parkings`            | `MANAGER`, `ADMIN`           | `201 Created` + `ParkingResponse` + `Location` |
-| `GET`     | `/api/v1/parkings`            | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `Page<ParkingResponse>` |
+| `GET`     | `/api/v1/parkings`            | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `Page<ParkingResponse>` — `@PageableDefault(size = 20, sort = "code")` |
 | `GET`     | `/api/v1/parkings/{publicId}` | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `ParkingResponse`     |
 | `PUT`     | `/api/v1/parkings/{publicId}` | `MANAGER`, `ADMIN`           | `200 OK` + `ParkingResponse`     |
 | `DELETE`  | `/api/v1/parkings/{publicId}` | `ADMIN`                      | `204 No Content` (désactivation logique) |
@@ -247,6 +270,7 @@ Module `azurcarpark-referentiel` — première feature métier, connecte toutes 
 - `countryCode` et `timezone` sont optionnels dans les requêtes — le service applique les valeurs par défaut `"FR"` / `"Europe/Paris"` si absents ou vides.
 - `isActive` n'est pas modifiable via `PUT` — passe seulement par `DELETE`.
 - Le `publicId` (UUID v4) est généré par le service à la création ; jamais fourni par le client.
+- `Parking` utilise une **factory method statique** `Parking.create(publicId, code, name, description, addressLine1, addressLine2, postalCode, city, countryCode, timezone)` — le constructeur par défaut est `protected` (réservé à JPA). Utilisée dans le service et dans les tests via `buildSavedParking`.
 
 ### Migrations Flyway
 
@@ -293,8 +317,6 @@ class ParkingServiceTest {
 ```
 
 > L'id technique de l'entité `Parking` n'a pas de setter public (géré par JPA). En test, le définir par réflexion : `Field f = Parking.class.getDeclaredField("id"); f.setAccessible(true); f.set(parking, 1L);`
-
----
 
 ---
 
@@ -395,12 +417,25 @@ Toute entité critique doit étendre `AuditableEntity` et posséder les quatre c
 
 ### Audit fonctionnel — `AuditService`
 
+Les deux factory methods (`success` / `failure`) ont la même signature à 9 paramètres :
+`(eventType, domain, entityType, entityId, entityPublicId, action, performedBy, correlationId, message)`
+
 ```java
-// Émettre un événement de succès
+// Émettre un événement de succès (CREATE) — voir ParkingService.create()
 auditService.record(AuditEvent.success(
     "ENTITY_CREATED", "REFERENTIEL", "PARKING",
-    entity.getId().toString(), entity.getPublicId(),
-// Émettre un événement d'échec
+    saved.getId().toString(), saved.getPublicId(),
+    "CREATE", resolveCurrentUser(), CorrelationIdHolder.get(),
+    "Création du parking « " + saved.getCode() + " »"));
+
+// Émettre un événement de succès (UPDATE) — voir ParkingService.update()
+auditService.record(AuditEvent.success(
+    "ENTITY_UPDATED", "REFERENTIEL", "PARKING",
+    saved.getId().toString(), saved.getPublicId(),
+    "UPDATE", resolveCurrentUser(), CorrelationIdHolder.get(),
+    "Mise à jour du parking « " + saved.getCode() + " »"));
+
+// Émettre un événement d'échec — failure() a la même signature que success()
 auditService.record(AuditEvent.failure(
     "STATUS_CHANGED", "REFERENTIEL", "PARKING",
     entityId, publicId, "DEACTIVATE", performedBy,
@@ -412,7 +447,6 @@ Format de log produit :
 AUDIT_EVENT=ENTITY_CREATED domain=REFERENTIEL entityType=PARKING entityId=1
   entityPublicId=pk-uuid-123 action=CREATE user=manager
   outcome=SUCCESS correlationId=abc-123 message="Création d'un parking"
-    "CREATE", performedBy, CorrelationIdHolder.get(), "Création d'un parking"));
 
 ```
 
@@ -431,4 +465,60 @@ AUDIT_EVENT=ENTITY_CREATED domain=REFERENTIEL entityType=PARKING entityId=1
 | Utilisateur authentifié           | `authentication.getName()` |
 | Utilisateur anonyme (`anonymousUser`) | `"system"`           |
 | Aucun contexte de sécurité        | `"system"`               |
+
+---
+
+## Observabilité (P1.007)
+
+Socle minimal d'exploitabilité : endpoints Actuator, logs REST structurés, logs SOAP, métriques.
+
+### Endpoints Actuator
+
+| Profil | Endpoints exposés | Détails health |
+|--------|-------------------|----------------|
+| `dev`  | `health`, `info`, `metrics` | `always` (composants visibles) |
+| défaut (prod) | `health` uniquement | `never` |
+
+- `/actuator/health` est public (sans auth) — les autres endpoints Actuator requièrent une authentification.
+- Configuration de base dans `application.properties` ; surcharge dev dans `application-dev.yml` (section `management:`).
+- `info.app.*` renseigné dans `application-dev.yml` (nom, description, version).
+
+### Logs REST structurés — `RestRequestLoggingFilter`
+
+Filtre `@Component` dans `azurcarpark-common/audit/web/`, exécuté après la chaîne complète (ordre `LOWEST_PRECEDENCE`).
+
+Format de log produit :
+```text
+event=REST_CALL correlationId={id} method={method} path={path} status={status} durationMs={duration} user={user}
+```
+
+- Les endpoints `/actuator/**` sont exclus (`shouldNotFilter`).
+- Le `correlationId` est lu depuis l'en-tête de réponse `X-Correlation-ID` (positionné par `CorrelationIdFilter`).
+- L'utilisateur est résolu depuis `SecurityContextHolder` ; vaut `"anonymous"` si non authentifié.
+
+### Logs SOAP structurés — `SoapExchangeLogger`
+
+Service `@Service` dans `azurcarpark-integration/…/log/`, à injecter dans chaque client SOAP.
+
+```java
+// Appel réussi — niveau INFO
+soapExchangeLogger.record(new SoapExchange(
+    "PARTNER_A", "GetParking", SoapExchange.SoapDirection.OUT,
+    "200", durationMs, CorrelationIdHolder.get(), SoapExchange.SoapResult.SUCCESS, null));
+
+// Appel en échec — niveau WARN
+soapExchangeLogger.record(new SoapExchange(
+    "PARTNER_A", "GetParking", SoapExchange.SoapDirection.OUT,
+    "FAULT", durationMs, CorrelationIdHolder.get(), SoapExchange.SoapResult.FAILURE, e.getMessage()));
+```
+
+Format de log produit :
+```text
+event=SOAP_CALL partner=PARTNER_A type=GetParking direction=OUT status=200 durationMs=42 correlationId=abc123 result=SUCCESS
+event=SOAP_CALL partner=PARTNER_A type=GetParking direction=OUT status=FAULT durationMs=350 correlationId=abc123 result=FAILURE error="Service unavailable"
+```
+
+- Le `correlationId` est résolu en cascade : échange → `CorrelationIdHolder` → `"n/a"`.
+- Les échanges `FAILURE` sont loggés en `WARN`, les `SUCCESS` en `INFO`.
+- `azurcarpark-integration/pom.xml` dépend de `azurcarpark-common` (pour `CorrelationIdHolder`).
 

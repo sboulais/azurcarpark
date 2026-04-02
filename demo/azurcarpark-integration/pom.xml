@@ -10,4 +10,18 @@
     </parent>
     <artifactId>azurcarpark-integration</artifactId>
     <description>Ce module gère les intégrations externes, en particulier les services SOAP des partenaires.</description>
+    <dependencies>
+        <!-- Types partagés : CorrelationIdHolder, SLF4J -->
+        <dependency>
+            <groupId>com.azurcarpark</groupId>
+            <artifactId>azurcarpark-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Tests -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

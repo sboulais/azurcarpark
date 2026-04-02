@@ -14,3 +14,24 @@ spring:
 logging:
   level:
     org.flywaydb: DEBUG
+
+# Actuator — profil dev : expose health (détails complets), info et metrics
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: azurcarpark
+    description: Application de gestion des parkings de la métropole de Nice
+    version: 0.0.1-SNAPSHOT
+
