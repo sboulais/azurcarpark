@@ -21,16 +21,18 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 
 > **Règle de dépendance** : seul `azurcarpark-boot` dépend des autres modules. Les modules métier ne se dépendent pas entre eux (sauf via `azurcarpark-common`).
 
-> **Référentiel** : `azurcarpark-referentiel` est entièrement implémenté (P1.006) :
+> **Référentiel** : `azurcarpark-referentiel` (P1.006 + P1.008) :
 > ```text
 > com.azurcarpark.demo.referentiel
 > ├── controller/  ParkingController  — CRUD REST /api/v1/parkings
 > ├── model/       Parking            — entité JPA extends AuditableEntity
+> │               ParkingSite        — entité JPA site de parking extends AuditableEntity (P1.008)
 > │               dto/
 > │                   CreateParkingRequest  — record @Valid
 > │                   UpdateParkingRequest  — record @Valid
 > │                   ParkingResponse       — record immuable (inclut les champs d'audit)
-> ├── repository/  ParkingRepository  — JpaRepository<Parking, Long>
+> ├── repository/  ParkingRepository      — JpaRepository<Parking, Long>
+> │               ParkingSiteRepository  — JpaRepository<ParkingSite, Long> (P1.008)
 > └── service/     ParkingService     — logique métier + audit
 >                  ParkingMapper      — conversion Parking → ParkingResponse (package-private)
 > ```
@@ -68,7 +70,7 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 >     <scope>test</scope>
 > </dependency>
 > ```
-> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest` et `ParkingServiceTest` (voir patterns dans la section [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006)).
+> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest`, `ParkingServiceTest`, `ParkingSiteTest` et `ParkingSiteRepositoryTest` (voir patterns dans les sections [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006) et [Référentiel — Site de parking (P1.008)](#référentiel--site-de-parking-p1008)).
 
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
@@ -521,4 +523,48 @@ event=SOAP_CALL partner=PARTNER_A type=GetParking direction=OUT status=FAULT dur
 - Le `correlationId` est résolu en cascade : échange → `CorrelationIdHolder` → `"n/a"`.
 - Les échanges `FAILURE` sont loggés en `WARN`, les `SUCCESS` en `INFO`.
 - `azurcarpark-integration/pom.xml` dépend de `azurcarpark-common` (pour `CorrelationIdHolder`).
+
+---
+
+## Référentiel — Site de parking (P1.008)
+
+Migration Flyway et modèle JPA du site de parking dans `azurcarpark-referentiel`.
+
+### Migration Flyway
+
+- `V3__Create_parking_site_table.sql` — table `parking_site` avec colonnes d'audit complètes (inclus `created_by`/`updated_by`).
+- `azurcarpark-boot/src/test/resources/db/testcontainers/init.sql` consolidé avec V3 (règle de maintenance à respecter lors des futures migrations).
+
+### Modèle `ParkingSite`
+
+Entité JPA `com.azurcarpark.demo.referentiel.model.ParkingSite` extends `AuditableEntity`.
+
+| Colonne SQL  | Champ Java | Contrainte |
+|---|---|---|
+| `id`         | `id`       | PK, AUTO_INCREMENT, usage interne uniquement |
+| `public_id`  | `publicId` | UNIQUE, non modifiable (`updatable = false`) |
+| `code`       | `code`     | UNIQUE — règle métier : unique dans tout le référentiel |
+| `name`       | `name`     | libellé métier |
+| `is_active`  | `active`   | désactivation logique uniquement (`setActive(false)`) |
+| `version`    | `version`  | verrouillage optimiste (`@Version`) |
+
+Factory method : `ParkingSite.create(publicId, code, name)` — constructeur `protected` réservé à JPA.
+
+**Règle de suppression** : la suppression physique n'est pas autorisée. Désactivation exclusive via `setActive(false)`.
+
+### Repository `ParkingSiteRepository`
+
+`JpaRepository<ParkingSite, Long>` — méthodes déclarées :
+
+| Méthode | Usage |
+|---|---|
+| `findByPublicId(String)` | lecture par UUID externe |
+| `findByCode(String)` | lecture par code métier |
+| `existsByCode(String)` | contrôle d'unicité à la création |
+| `existsByCodeAndPublicIdNot(String, String)` | contrôle d'unicité à la mise à jour |
+
+### Tests
+
+- `ParkingSiteTest` — tests unitaires de la factory method et des setters (sans Spring ni base).
+- `ParkingSiteRepositoryTest` — tests unitaires du contrat repository (Mockito, sans base).
 

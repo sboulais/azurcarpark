@@ -1,11 +1,14 @@
 -- =============================================================================
 -- AzurCarPark — Script d'initialisation Testcontainers
 -- =============================================================================
--- Consolide V1__Create_parking_table.sql et V2__Add_audit_columns_parking.sql
--- en une seule passe exécutée au démarrage du conteneur MySQL (avant Spring Boot).
+-- Consolide V1__Create_parking_table.sql, V2__Add_audit_columns_parking.sql
+-- et V3__Create_parking_site_table.sql en une seule passe exécutée au démarrage
+-- du conteneur MySQL (avant Spring Boot).
 --
 -- Flyway est désactivé dans le profil "test" (application-test.yml) : le schéma
 -- est entièrement géré ici pour les tests d'intégration Testcontainers.
+--
+-- Règle de maintenance : à chaque nouvelle migration Flyway, répercuter ici.
 -- =============================================================================
 
 CREATE TABLE parking
@@ -30,5 +33,23 @@ CREATE TABLE parking
     CONSTRAINT pk_parking PRIMARY KEY (id),
     CONSTRAINT uk_parking_public_id UNIQUE (public_id),
     CONSTRAINT uk_parking_code UNIQUE (code)
+);
+
+-- V3__Create_parking_site_table.sql — P1.008
+CREATE TABLE parking_site
+(
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    public_id  CHAR(36)     NOT NULL,
+    code       VARCHAR(50)  NOT NULL,
+    name       VARCHAR(150) NOT NULL,
+    is_active  BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by VARCHAR(100) NOT NULL DEFAULT 'system',
+    updated_by VARCHAR(100) NOT NULL DEFAULT 'system',
+    version    BIGINT       NOT NULL DEFAULT 0,
+    CONSTRAINT pk_parking_site PRIMARY KEY (id),
+    CONSTRAINT uk_parking_site_public_id UNIQUE (public_id),
+    CONSTRAINT uk_parking_site_code UNIQUE (code)
 );
 
