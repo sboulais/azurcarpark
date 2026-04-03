@@ -21,20 +21,25 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 
 > **Règle de dépendance** : seul `azurcarpark-boot` dépend des autres modules. Les modules métier ne se dépendent pas entre eux (sauf via `azurcarpark-common`).
 
-> **Référentiel** : `azurcarpark-referentiel` (P1.006 + P1.008) :
+> **Référentiel** : `azurcarpark-referentiel` (P1.006 + P1.008 + P1.009) :
 > ```text
 > com.azurcarpark.demo.referentiel
-> ├── controller/  ParkingController  — CRUD REST /api/v1/parkings
+> ├── controller/  ParkingController      — CRUD REST /api/v1/parkings
+> │               ParkingSiteController  — REST /api/v1/parking-sites (P1.009)
 > ├── model/       Parking            — entité JPA extends AuditableEntity
 > │               ParkingSite        — entité JPA site de parking extends AuditableEntity (P1.008)
 > │               dto/
-> │                   CreateParkingRequest  — record @Valid
-> │                   UpdateParkingRequest  — record @Valid
-> │                   ParkingResponse       — record immuable (inclut les champs d'audit)
+> │                   CreateParkingRequest      — record @Valid
+> │                   UpdateParkingRequest      — record @Valid
+> │                   ParkingResponse           — record immuable (inclut les champs d'audit)
+> │                   CreateParkingSiteRequest  — record @Valid (P1.009)
+> │                   ParkingSiteResponse       — record immuable (inclut les champs d'audit) (P1.009)
 > ├── repository/  ParkingRepository      — JpaRepository<Parking, Long>
 > │               ParkingSiteRepository  — JpaRepository<ParkingSite, Long> (P1.008)
-> └── service/     ParkingService     — logique métier + audit
->                  ParkingMapper      — conversion Parking → ParkingResponse (package-private)
+> └── service/     ParkingService      — logique métier + audit
+>                  ParkingMapper       — conversion Parking → ParkingResponse (package-private)
+>                  ParkingSiteService  — logique métier sites : create, findByPublicId, deactivate (P1.009)
+>                  ParkingSiteMapper   — conversion ParkingSite → ParkingSiteResponse (package-private) (P1.009)
 > ```
 > **Modèle POM pour les nouveaux modules métier** (ex. `azurcarpark-abonnements`) : ajouter au minimum `azurcarpark-common` et les starters JPA si des entités sont créées :
 > ```xml
@@ -70,7 +75,7 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 >     <scope>test</scope>
 > </dependency>
 > ```
-> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest`, `ParkingServiceTest`, `ParkingSiteTest` et `ParkingSiteRepositoryTest` (voir patterns dans les sections [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006) et [Référentiel — Site de parking (P1.008)](#référentiel--site-de-parking-p1008)).
+> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest`, `ParkingServiceTest`, `ParkingSiteTest`, `ParkingSiteRepositoryTest`, `ParkingSiteControllerTest` et `ParkingSiteServiceTest` (voir patterns dans les sections [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006), [Référentiel — Site de parking (P1.008)](#référentiel--site-de-parking-p1008) et [Référentiel — Cas d'usage site de parking (P1.009)](#référentiel--cas-dusage-site-de-parking-p1009)).
 
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
@@ -568,3 +573,64 @@ Factory method : `ParkingSite.create(publicId, code, name)` — constructeur `pr
 - `ParkingSiteTest` — tests unitaires de la factory method et des setters (sans Spring ni base).
 - `ParkingSiteRepositoryTest` — tests unitaires du contrat repository (Mockito, sans base).
 
+---
+
+## Référentiel — Cas d'usage site de parking (P1.009)
+
+Service, contrôleur et tests du cas d'usage complet autour du site de parking dans `azurcarpark-referentiel`.
+
+### Endpoints REST
+
+| Méthode | Chemin | Rôles autorisés | Réponse |
+|---------|--------|-----------------|---------|
+| `POST` | `/api/v1/parking-sites` | `MANAGER`, `ADMIN` | `201 Created` + `ParkingSiteResponse` + `Location` |
+| `GET` | `/api/v1/parking-sites/{publicId}` | `READONLY`, `MANAGER`, `ADMIN` | `200 OK` + `ParkingSiteResponse` |
+| `POST` | `/api/v1/parking-sites/{publicId}/deactivate` | `MANAGER`, `ADMIN` | `204 No Content` (désactivation logique) |
+
+> La désactivation est exposée via `POST /{publicId}/deactivate` (sémantique métier explicite).
+> Aucun endpoint `DELETE` n'est exposé — la suppression physique est interdite.
+
+### Règles métier
+
+- `code` doit être unique (contrôle via `existsByCode` à la création).
+- Le `publicId` (UUID v4) est généré par le service à la création ; jamais fourni par le client.
+- `active` est toujours `true` à la création ; passe à `false` uniquement via `/deactivate`.
+- La suppression physique n'est jamais utilisée dans le service — `delete(...)` du repository n'est pas appelé.
+- `ParkingSite` utilise une **factory method statique** `ParkingSite.create(publicId, code, name)`.
+
+### Codes d'erreur
+
+| Code | HTTP | Déclencheur |
+|------|------|-------------|
+| `PARKING_SITE_CODE_ALREADY_EXISTS` | 409 | Code site déjà utilisé à la création |
+| `PARKING_SITE_NOT_FOUND` | 404 | Site introuvable par `publicId` |
+
+### Audit fonctionnel
+
+```java
+// Création — dans ParkingSiteService.create()
+auditService.record(AuditEvent.success(
+    "ENTITY_CREATED", "REFERENTIEL", "PARKING_SITE",
+    saved.getId().toString(), saved.getPublicId(),
+    "CREATE", resolveCurrentUser(), CorrelationIdHolder.get(),
+    "Création du site « " + saved.getCode() + " »"));
+
+// Désactivation — dans ParkingSiteService.deactivate()
+auditService.record(AuditEvent.success(
+    "STATUS_CHANGED", "REFERENTIEL", "PARKING_SITE",
+    site.getId().toString(), publicId,
+    "DEACTIVATE", resolveCurrentUser(), CorrelationIdHolder.get(),
+    "Désactivation du site « " + site.getCode() + " »"));
+```
+
+### Pattern — test unitaire de service (ParkingSiteServiceTest)
+
+Suit le même modèle que `ParkingServiceTest` :
+- `@ExtendWith(MockitoExtension.class)` + `@MockitoSettings(strictness = Strictness.LENIENT)`.
+- Contexte de sécurité simulé via `SecurityContextHolder` dans `@BeforeEach`.
+- Id technique fixé par réflexion : `Field f = ParkingSite.class.getDeclaredField("id"); f.setAccessible(true); f.set(site, 1L)`.
+- Vérification explicite que `delete(...)` n'est jamais appelé (`verify(repo, never()).delete(any())`).
+
+### Pattern — test unitaire de contrôleur (ParkingSiteControllerTest)
+
+Suit le même modèle que `ParkingControllerTest` (MockMvc standalone) sans `PageableHandlerMethodArgumentResolver` (pas de pagination sur les sites).

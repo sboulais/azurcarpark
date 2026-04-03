@@ -343,6 +343,67 @@ GET /api/v1/parkings?active=true
 
 ---
 
+## 14b. Endpoints `parking-sites` (P1.009)
+
+### Règles d'autorisation
+
+| Méthode | Chemin | Rôles autorisés |
+|---------|--------|-----------------|
+| `POST` | `/api/v1/parking-sites` | `MANAGER`, `ADMIN` |
+| `GET` | `/api/v1/parking-sites/{publicId}` | `READONLY`, `MANAGER`, `ADMIN` |
+| `POST` | `/api/v1/parking-sites/{publicId}/deactivate` | `MANAGER`, `ADMIN` |
+
+> La désactivation est exposée via `POST /{publicId}/deactivate` (sémantique métier explicite).
+> Aucun endpoint `DELETE` physique n'est exposé — la suppression physique est interdite.
+
+### Création
+```text
+POST /api/v1/parking-sites
+Content-Type: application/json
+
+{
+  "code": "SITE-NI-01",
+  "name": "Site Nice Centre"
+}
+```
+
+Réponse `201 Created` + header `Location: /api/v1/parking-sites/{publicId}` :
+```json
+{
+  "publicId": "uuid-généré",
+  "code": "SITE-NI-01",
+  "name": "Site Nice Centre",
+  "active": true,
+  "createdAt": "2026-04-03T10:00:00Z",
+  "updatedAt": "2026-04-03T10:00:00Z",
+  "createdBy": "manager",
+  "updatedBy": "manager"
+}
+```
+
+### Consultation
+```text
+GET /api/v1/parking-sites/{publicId}
+```
+
+Réponse `200 OK` avec `ParkingSiteResponse`.
+
+### Désactivation logique
+```text
+POST /api/v1/parking-sites/{publicId}/deactivate
+```
+
+Réponse `204 No Content`. Le site est passé en `active: false` ; aucune suppression physique n'est effectuée.
+
+### Codes d'erreur spécifiques
+
+| Code | HTTP | Déclencheur |
+|------|------|-------------|
+| `PARKING_SITE_CODE_ALREADY_EXISTS` | 409 | Code site déjà utilisé à la création |
+| `PARKING_SITE_NOT_FOUND` | 404 | Site introuvable par `publicId` |
+
+---
+
 ## 15. Règles de mise en œuvre
 
 Tout nouvel endpoint REST doit :

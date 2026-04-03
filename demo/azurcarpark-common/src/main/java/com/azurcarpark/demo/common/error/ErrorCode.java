@@ -10,9 +10,11 @@ public enum ErrorCode {
 
     // --- Conflits métier ---
     PARKING_CODE_ALREADY_EXISTS,
+    PARKING_SITE_CODE_ALREADY_EXISTS,
 
     // --- Ressources absentes ---
     PARKING_NOT_FOUND,
+    PARKING_SITE_NOT_FOUND,
 
     // --- Sécurité ---
     UNAUTHORIZED,
