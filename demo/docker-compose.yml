@@ -1,0 +1,62 @@
+# =========================================================
+# docker-compose.yml — Configuration de base commune
+#
+# Ne pas utiliser seul — toujours combiner avec :
+#   docker-compose.integration.yml  (environnement d'intégration)
+#   docker-compose.prod.yml          (environnement de production)
+#
+# Variables d'environnement exportées par les scripts de démarrage :
+#   ECR_REGISTRY         : ex. 123456789.dkr.ecr.eu-west-3.amazonaws.com
+#   IMAGE_TAG            : develop | latest
+#   DB_PASSWORD          : lu depuis SSM Parameter Store
+#   SPRING_PROFILES_ACTIVE : integration | prod
+#   DATA_DIR             : /data/mysql/integration | /data/mysql/prod
+# =========================================================
+
+services:
+
+  db:
+    image: mysql:9.4
+    container_name: azurcarpark-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: azurcarpark
+      MYSQL_USER: azurcarpark
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Bind mount vers EBS — les données survivent à docker-compose down
+      - ${DATA_DIR}:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - azurcarpark-net
+
+  app:
+    image: ${ECR_REGISTRY}/azurcarpark:${IMAGE_TAG}
+    container_name: azurcarpark-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      # Surcharge de la datasource via env vars Spring Boot
+      # (prioritaires sur application-*.yml)
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/azurcarpark?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Paris
+      SPRING_DATASOURCE_USERNAME: azurcarpark
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - azurcarpark-net
+
+networks:
+  azurcarpark-net:
+    driver: bridge
+

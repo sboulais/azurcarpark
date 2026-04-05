@@ -1,0 +1,17 @@
+# =========================================================
+# docker-compose.integration.yml — Surcharge environnement d'intégration
+#
+# Usage :
+#   docker-compose -f docker-compose.yml -f docker-compose.integration.yml up -d
+#
+# Différences par rapport à la base :
+#   - Image taguée "develop" (poussée par le pipeline integration)
+#   - Profil Spring "integration"
+# =========================================================
+
+services:
+  app:
+    image: ${ECR_REGISTRY}/azurcarpark:develop
+    environment:
+      SPRING_PROFILES_ACTIVE: integration
+

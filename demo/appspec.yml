@@ -1,0 +1,37 @@
+version: 0.0
+os: linux
+
+# Copie les fichiers de déploiement depuis l'artefact S3 vers l'EC2
+files:
+  - source: /
+    destination: /home/ec2-user/azurcarpark
+
+# Rend les scripts exécutables après la copie
+permissions:
+  - object: /home/ec2-user/azurcarpark/scripts
+    pattern: "*.sh"
+    owner: root
+    group: root
+    mode: 755
+    type:
+      - file
+
+hooks:
+  # Arrêt de l'ancienne version AVANT la copie des nouveaux fichiers
+  ApplicationStop:
+    - location: scripts/stop_server.sh
+      timeout: 60
+      runas: root
+
+  # Démarrage avec les nouveaux fichiers et la nouvelle image ECR
+  ApplicationStart:
+    - location: scripts/start_app.sh
+      timeout: 180
+      runas: root
+
+  # Vérification que l'application répond correctement
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 120
+      runas: root
+

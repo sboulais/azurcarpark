@@ -1,0 +1,102 @@
+version: 0.2
+
+# =========================================================
+# buildspec.yml — Instructions CodeBuild
+#
+# Flux :
+#   1. install    : Java 21 via Corretto (image CodeBuild standard recommandée)
+#   2. pre_build  : connexion ECR + calcul des variables
+#   3. build      : Maven compile + tests unitaires, puis docker build
+#   4. post_build : docker push (uniquement si les tests ont réussi)
+#
+# Variables d'environnement à configurer dans chaque projet CodeBuild :
+#   AWS_ACCOUNT_ID  : identifiant du compte AWS (ex. 123456789012)
+#   IMAGE_TAG       : "develop" pour le pipeline intégration
+#                     "latest"  pour le pipeline production
+#
+# AWS_DEFAULT_REGION est automatiquement disponible dans CodeBuild.
+# =========================================================
+
+phases:
+
+  install:
+    runtime-versions:
+      java: corretto21
+
+  pre_build:
+    commands:
+      # Se placer dans le sous-répertoire du projet (demo/ n'est pas la racine du dépôt).
+      # Le cd persiste dans toutes les phases suivantes (même session shell CodeBuild).
+      - cd demo
+      - echo "=== Connexion à Amazon ECR ==="
+      # export obligatoire : sans lui, les variables ne sont pas garanties d'être
+      # disponibles dans les phases suivantes (post_build démarre parfois dans un nouveau shell).
+      - export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      - export COMMIT_HASH=$(echo "${CODEBUILD_RESOLVED_SOURCE_VERSION}" | cut -c 1-7)
+      - aws ecr get-login-password --region "${AWS_DEFAULT_REGION}"
+          | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+      - echo "Registre ECR  = ${ECR_REGISTRY}"
+      - echo "Tag image     = ${IMAGE_TAG}"
+      - echo "Commit        = ${COMMIT_HASH}"
+
+  build:
+    commands:
+      # --- Étape 1 : Build Maven + tests unitaires ---
+      # Le pipeline s'arrête ici si un test échoue.
+      # -DskipITs : exclut explicitement les tests d'intégration (maven-failsafe-plugin).
+      #   Ces tests nécessitent Docker-in-Docker (Testcontainers) qui n'est pas
+      #   disponible dans l'environnement CodeBuild standard.
+      #   Ils sont exécutés localement via : ./mvnw verify -pl azurcarpark-boot
+      - echo "=== Build Maven + tests unitaires ==="
+      # chmod +x requis : mvnw committé depuis Windows perd son bit exécutable.
+      # Correction définitive : git update-index --chmod=+x mvnw (à faire une fois en local).
+      - chmod +x mvnw
+      - ./mvnw clean package -DskipITs -B --no-transfer-progress
+      - echo "=== Tests unitaires OK ==="
+
+      # --- Étape 2 : Build de l'image Docker à partir du JAR produit ---
+      # Le Dockerfile utilise un multi-stage build ; le stage Maven interne
+      # est court-circuité car le JAR est déjà copié depuis le workspace.
+      # Note : le Dockerfile recompile via Maven pour produire une image
+      # autonome et reproductible. Si vous souhaitez copier le JAR local
+      # directement, adaptez le Dockerfile pour un COPY simple (stage unique).
+      - echo "=== Build de l'image Docker ==="
+      - docker build -t "azurcarpark:${IMAGE_TAG}" .
+      - docker tag "azurcarpark:${IMAGE_TAG}"
+          "${ECR_REGISTRY}/azurcarpark:${IMAGE_TAG}"
+      # Tag immuable par commit pour traçabilité et rollback
+      - docker tag "azurcarpark:${IMAGE_TAG}"
+          "${ECR_REGISTRY}/azurcarpark:${COMMIT_HASH}"
+
+  post_build:
+    commands:
+      # Reconstruire les variables : post_build peut démarrer dans un nouveau shell
+      # où les exports de pre_build ne sont plus disponibles.
+      - export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      - export COMMIT_HASH=$(echo "${CODEBUILD_RESOLVED_SOURCE_VERSION}" | cut -c 1-7)
+      # N'est atteint que si toutes les étapes build ont réussi
+      - echo "=== Push vers ECR ==="
+      - docker push "${ECR_REGISTRY}/azurcarpark:${IMAGE_TAG}"
+      - docker push "${ECR_REGISTRY}/azurcarpark:${COMMIT_HASH}"
+      - echo "Push terminé — commit ${COMMIT_HASH} taguée ${IMAGE_TAG}."
+
+# Rapport de tests publiés dans CodeBuild (visible dans la console AWS).
+# Le chemin est relatif à CODEBUILD_SRC_DIR (racine du dépôt, pas demo/).
+reports:
+  surefire-reports:
+    files:
+      - "demo/**/surefire-reports/TEST-*.xml"
+    file-format: JUNITXML
+
+# Artefacts transmis à CodeDeploy via S3.
+# base-directory résolu depuis CODEBUILD_SRC_DIR (racine du dépôt).
+artifacts:
+  base-directory: demo
+  files:
+    - appspec.yml
+    - docker-compose.yml
+    - docker-compose.integration.yml
+    - docker-compose.prod.yml
+    - scripts/**/*
+  discard-paths: no
+

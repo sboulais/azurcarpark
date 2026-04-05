@@ -75,7 +75,7 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 >     <scope>test</scope>
 > </dependency>
 > ```
-> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest`, `ParkingServiceTest`, `ParkingSiteTest`, `ParkingSiteRepositoryTest`, `ParkingSiteControllerTest` et `ParkingSiteServiceTest` (voir patterns dans les sections [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006), [Référentiel — Site de parking (P1.008)](#référentiel--site-de-parking-p1008) et [Référentiel — Cas d'usage site de parking (P1.009)](#référentiel--cas-dusage-site-de-parking-p1009)).
+> Le répertoire `src/test/java` de `azurcarpark-referentiel` contient `ParkingControllerTest`, `ParkingServiceTest`, `ParkingSiteTest`, `ParkingSiteRepositoryTest`, `ParkingSiteControllerTest` et `ParkingSiteServiceTest`, organisés par couche (`controller/`, `service/`, `repository/`, `model/`) (voir patterns dans les sections [Référentiel — CRUD Parking (P1.006)](#référentiel--crud-parking-p1006), [Référentiel — Site de parking (P1.008)](#référentiel--site-de-parking-p1008) et [Référentiel — Cas d'usage site de parking (P1.009)](#référentiel--cas-dusage-site-de-parking-p1009)).
 
 > Les autres modules métier (`azurcarpark-abonnements`, etc.) ne contiennent pas encore de sources Java.
 
@@ -90,6 +90,9 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 # Build sans les tests
 ./mvnw clean install -DskipTests
 
+# Build sans les tests d'intégration Testcontainers (sans Docker — utilisé dans CodeBuild)
+./mvnw clean install -DskipITs
+
 # Lancer l'application (profil dev)
 ./mvnw spring-boot:run -pl azurcarpark-boot -Dspring-boot.run.profiles=dev
 
@@ -99,6 +102,69 @@ Projet Maven **multi-modules** avec un POM parent (`azurcarpark-parent`). Les mo
 # Appliquer les migrations Flyway manuellement vers la base locale
 ./mvnw flyway:migrate -pl azurcarpark-boot
 ```
+
+> **`mvnw` sous Windows** : le fichier `mvnw` committé depuis Windows perd son bit exécutable. Corriger une fois en local : `git update-index --chmod=+x mvnw`. CodeBuild exécute `chmod +x mvnw` automatiquement.
+
+---
+
+## Infrastructure & déploiement
+
+### Docker
+
+- `Dockerfile` : image runtime **single-stage** `eclipse-temurin:21-jre-alpine`. Le JAR est produit par CodeBuild (`./mvnw clean package -DskipITs`) puis copié avec `COPY azurcarpark-boot/target/azurcarpark-boot-*.jar app.jar`. Pas de recompilation Maven dans Docker.
+- Utilisateur non-root `azurcarpark` (groupe homonyme) — à ne pas supprimer.
+- Port exposé : `8080`. Profil Spring injecté via `SPRING_PROFILES_ACTIVE`.
+
+### docker-compose — pattern de superposition
+
+`docker-compose.yml` est la **base commune** — ne jamais l'utiliser seul. Toujours superposer avec un fichier override :
+
+| Commande | Environnement |
+|---|---|
+| `docker-compose -f docker-compose.yml -f docker-compose.integration.yml up -d` | intégration |
+| `docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d` | production |
+
+Variables exportées par les scripts avant `docker-compose` : `ECR_REGISTRY`, `IMAGE_TAG`, `DB_PASSWORD`, `SPRING_PROFILES_ACTIVE`, `DATA_DIR`.
+
+- **intégration** : image taguée `develop`, données MySQL dans `/data/mysql/integration`.
+- **production** : image taguée `latest`, données MySQL dans `/data/mysql/prod`, limites mémoire (`app` 768 Mo, `db` 512 Mo — dimensionné pour EC2 t3.small 2 Go RAM).
+- MySQL en conteneur : image `mysql:9.4`, données sur bind-mount EBS (survivent à `docker-compose down`).
+- L'application attend que MySQL soit `healthy` avant de démarrer (`depends_on: condition: service_healthy`).
+
+### Pipeline CI/CD (CodeBuild + CodeDeploy)
+
+**`buildspec.yml`** — exécuté par AWS CodeBuild :
+1. Runtime : Java 21 Corretto.
+2. `pre_build` : connexion ECR (`aws ecr get-login-password`), calcul `ECR_REGISTRY` et `COMMIT_HASH` (7 premiers caractères du commit).
+3. `build` : `./mvnw clean package -DskipITs -B --no-transfer-progress` puis `docker build` + double tag (`IMAGE_TAG` + `COMMIT_HASH`).
+4. `post_build` : `docker push` des deux tags.
+
+> Les tests Testcontainers (`*IntegrationTest`) sont **exclus** (`-DskipITs`) car Docker-in-Docker n'est pas disponible dans CodeBuild standard. Les exécuter localement via `./mvnw verify -pl azurcarpark-boot`.
+
+Variables CodeBuild requises : `AWS_ACCOUNT_ID` (ex. `123456789012`) et `IMAGE_TAG` (`develop` pour intégration, `latest` pour production). `AWS_DEFAULT_REGION` est automatiquement disponible.
+
+Rapports Surefire publiés dans CodeBuild : `demo/**/surefire-reports/TEST-*.xml`.
+
+**`appspec.yml`** — exécuté par AWS CodeDeploy sur EC2 :
+- Copie les fichiers de l'artefact S3 vers `/home/ec2-user/azurcarpark`.
+- Hook `ApplicationStop` → `scripts/stop_server.sh` (arrêt gracieux `azurcarpark-app` puis `azurcarpark-db`).
+- Hook `ApplicationStart` → `scripts/start_app.sh` (détecte l'environnement et délègue).
+- Hook `ValidateService` → `scripts/validate_service.sh` (poll `GET /actuator/health` — max 12 × 10s ; exit ≠ 0 → rollback CodeDeploy).
+
+### Scripts de déploiement (`scripts/`)
+
+| Script | Rôle |
+|---|---|
+| `start_app.sh` | Lit le tag EC2 `ENV` via IMDSv2 (fallback API EC2) → délègue à `start_integration.sh` ou `start_prod.sh` |
+| `start_integration.sh` | SSM `/azurcarpark/integration/db_password` → connexion ECR → `IMAGE_TAG=develop` → `docker-compose` integration |
+| `start_prod.sh` | SSM `/azurcarpark/prod/db_password` → connexion ECR → `IMAGE_TAG=latest` → `docker-compose` prod |
+| `stop_server.sh` | `docker stop/rm azurcarpark-app` puis `azurcarpark-db` puis `docker network rm azurcarpark-net` |
+| `validate_service.sh` | Poll `http://localhost:8080/actuator/health` ; échec = rollback CodeDeploy |
+
+Permissions IAM requises sur l'EC2InstanceRole :
+- `ssm:GetParameter` sur `/azurcarpark/integration/*` et `/azurcarpark/prod/*`
+- `ecr:GetAuthorizationToken` + `ecr:BatchGetImage` + `ecr:GetDownloadUrlForLayer`
+- Option `Allow instance metadata tags` activée sur l'instance EC2 (pour `start_app.sh` — tag `ENV`).
 
 ---
 
@@ -130,7 +196,7 @@ Le seul test existant (`MySqlContainerIntegrationTest`) sert de modèle de réf�
 @ActiveProfiles("test")
 public class MySqlContainerIntegrationTest {
     @Container
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:9.4")
+    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:5.7.34")
             .withDatabaseName("azurcarpark")
             .withUsername("azurcarpark")
             .withPassword("azurcarpark")
@@ -142,13 +208,22 @@ public class MySqlContainerIntegrationTest {
         registry.add("spring.datasource.username", mysql::getUsername);
         registry.add("spring.datasource.password", mysql::getPassword);
     }
+
+    @Autowired
+    ApplicationContext context;
+
+    @Test
+    void contextLoads() {
+        assertNotNull(context);
+    }
 }
 ```
 
 - Profil `test` désactive Flyway et désactive `show-sql` — le schéma est créé par `withInitScript`.
-- Script d'initialisation : `azurcarpark-boot/src/test/resources/db/testcontainers/init.sql` — consolide toutes les migrations actives (V1 + V2) en une seule passe exécutée au démarrage du conteneur, **avant** que Spring Boot ne s'y connecte.
-- **Règle de maintenance** : à chaque nouvelle migration Flyway (ex. `V3__...sql`), répercuter les changements DDL dans `init.sql`.
+- Script d'initialisation : `azurcarpark-boot/src/test/resources/db/testcontainers/init.sql` — consolide toutes les migrations actives (V1 + V2 + V3) en une seule passe exécutée au démarrage du conteneur, **avant** que Spring Boot ne s'y connecte.
+- **Règle de maintenance** : à chaque nouvelle migration Flyway (ex. `V4__...sql`), répercuter les changements DDL dans `init.sql`.
 - Docker est requis pour faire tourner les tests Testcontainers.
+- **Convention de nommage** : les tests Testcontainers doivent avoir le suffixe `IntegrationTest` (ex. `MySqlContainerIntegrationTest`). `maven-surefire-plugin` les **exclut** ; `maven-failsafe-plugin` les **cible** via `./mvnw verify`. Ne jamais utiliser `@SpringBootTest` sans Testcontainers dans les modules métier.
 - **Dépendances Testcontainers** : Spring Boot 4.x impose Testcontainers **2.x** via son BOM (`testcontainers.version=2.0.4`). Les noms de modules ont changé — utiliser le préfixe `testcontainers-` ; les versions sont gérées par le BOM, ne pas les déclarer explicitement :
   ```xml
   <dependency>
@@ -182,6 +257,7 @@ void setUp() {
 `azurcarpark-common` contient également des tests unitaires sans MockMvc ni contexte Spring illustrant d'autres patterns :
 - `AuditorAwareImplTest` — manipulation directe du `SecurityContextHolder` (pas d'extension Mockito)
 - `CorrelationIdFilterTest` — `MockHttpServletRequest` / `MockHttpServletResponse` / `MockFilterChain`
+- `RestRequestLoggingFilterTest` — même pattern que `CorrelationIdFilterTest` + simulation du `SecurityContextHolder` pour résolution de l'utilisateur ; instanciation directe sans contexte Spring
 - `AuditServiceTest` — instanciation directe du service, vérification via `assertThatNoException`
 
 ---
@@ -192,6 +268,8 @@ void setUp() {
 - Nouveau code métier → créer le bean dans le module fonctionnel correspondant, **pas dans `azurcarpark-boot`**.
 - Les classes partagées (exceptions, DTOs communs) vont dans `azurcarpark-common`.
 - Le package racine est `com.azurcarpark.demo` suivi du nom du module (ex. `com.azurcarpark.demo.common`).
+- Contrat REST documenté dans `docs/rest-contract.md` — conventions de routes, pagination, tri, réponses d'erreur et règles de mise en œuvre à respecter pour tout nouvel endpoint.
+- Exemples concrets d'application du contrat REST par ressource dans `docs/examples/` (ex. `parking-endpoints.md`).
 
 ---
 
@@ -253,6 +331,7 @@ Ajouter une constante dans l'enum `ErrorCode` (`azurcarpark-common/…/error/Err
 - `azurcarpark-integration` : clients **SOAP** vers des partenaires externes. Tout appel sortant passe par ce module.
 - `SoapExchangeLogger` (`azurcarpark-integration/…/log/`) : service de journalisation des échanges SOAP — à appeler après chaque appel partenaire.
 - `SoapExchange` : record immuable portant les champs `partner`, `operationType`, `direction` (`IN`/`OUT`), `statusCode`, `durationMs`, `correlationId`, `result` (`SUCCESS`/`FAILURE`), `errorMessage`.
+- `SoapExchangeLoggerTest` (`azurcarpark-integration`) : tests unitaires sans contexte Spring — instanciation directe, vérification via `assertThatNoException`, utilise `CorrelationIdHolder.set()`/`clear()` dans `@AfterEach`.
 - Flyway Maven plugin configuré dans `azurcarpark-boot/pom.xml` pour les migrations manuelles vers une base locale.
 
 ## Référentiel — CRUD Parking (P1.006)
@@ -461,7 +540,7 @@ AUDIT_EVENT=ENTITY_CREATED domain=REFERENTIEL entityType=PARKING entityId=1
 
 - En-tête entrant/sortant : `X-Correlation-ID`
 - Clé MDC : `correlationId` (disponible dans tous les appenders de logs)
-- Thread-local : `CorrelationIdHolder.get()` (accessible dans les services sans injection)
+- Thread-local : `CorrelationIdHolder.get()` / `set(String)` / `clear()` (accessible dans les services et les tests sans injection)
 - Si l'en-tête est absent → UUID v4 généré automatiquement
 - Les handlers sécurité (`RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`) lisent ce holder pour corréler les événements 401/403
 
@@ -484,11 +563,13 @@ Socle minimal d'exploitabilité : endpoints Actuator, logs REST structurés, log
 | Profil | Endpoints exposés | Détails health |
 |--------|-------------------|----------------|
 | `dev`  | `health`, `info`, `metrics` | `always` (composants visibles) |
-| défaut (prod) | `health` uniquement | `never` |
+| `integration` | `health`, `info` | `always` |
+| `prod` | `health` uniquement | `never` |
+| défaut (base) | `health` uniquement | `never` |
 
 - `/actuator/health` est public (sans auth) — les autres endpoints Actuator requièrent une authentification.
-- Configuration de base dans `application.properties` ; surcharge dev dans `application-dev.yml` (section `management:`).
-- `info.app.*` renseigné dans `application-dev.yml` (nom, description, version).
+- Fichiers de configuration : `application.properties` (base), `application-dev.yml`, `application-integration.yml`, `application-prod.yml`, `application-test.yml` (tous dans `azurcarpark-boot/src/main/resources/`).
+- `info.app.*` renseigné dans `application-dev.yml` (nom, description, version) et `application-integration.yml` (nom, description, version, **environment**).
 
 ### Logs REST structurés — `RestRequestLoggingFilter`
 

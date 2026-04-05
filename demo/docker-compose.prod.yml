@@ -1,0 +1,27 @@
+# =========================================================
+# docker-compose.prod.yml — Surcharge environnement de production
+#
+# Usage :
+#   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Différences par rapport à la base :
+#   - Image taguée "latest" (poussée par le pipeline prod)
+#   - Profil Spring "prod"
+#   - Limites mémoire adaptées au t3.small (2 Go RAM) :
+#       app  : 768 Mo (JVM ergonomics allouera ~384 Mo de heap)
+#       db   : 512 Mo
+#       OS   : ~768 Mo restants pour le système
+# =========================================================
+
+services:
+  app:
+    image: ${ECR_REGISTRY}/azurcarpark:latest
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    mem_limit: 768m
+    memswap_limit: 768m
+
+  db:
+    mem_limit: 512m
+    memswap_limit: 512m
+

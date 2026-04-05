@@ -36,13 +36,26 @@ GitHub (branche main)    ──► CodePipeline PROD ──► CodeBuild ──�
 ### 1.3 AWS CodeDeploy — Déploiement sur EC2
 
 - Identifie les instances EC2 cibles via des **tags EC2** :
-  - `Env=integration` → EC2 intégration
-  - `Env=prod`        → EC2 prod
+  - `ENV=integration` → EC2 intégration
+  - `ENV=prod`        → EC2 prod
 - Exécute les hooks de déploiement dans l'ordre :
   1. `ApplicationStop`  → `stop_server.sh` (arrêt des conteneurs)
-  2. `ApplicationStart` → `start_integration.sh` ou `start_prod.sh`
+  2. `ApplicationStart` → `start_app.sh` (détecte l'env via tag `ENV`, délègue à `start_integration.sh` ou `start_prod.sh`)
+  3. `ValidateService`  → `validate_service.sh` (poll `/actuator/health` — rollback automatique si KO)
 - Agent CodeDeploy installé sur chaque EC2
 - Coût : **gratuit** pour les déploiements sur EC2
+
+Commandes pour installer l'agent CodeDeploy sur une instance EC2 Amazon Linux :
+```
+$ sudo yum update
+$ sudo yum install ruby
+$ sudo yum install wget
+$ cd /opt
+$ sudo wget https://aws-codedeploy-eu-west-3.s3.eu-west-3.amazonaws.com/latest/install
+$ sudo chmod +x ./install
+$ sudo ./install auto
+$ systemctl status codedeploy-agent
+```
 
 ### 1.4 AWS CodePipeline — Orchestration CI/CD
 
@@ -56,24 +69,48 @@ GitHub (branche main)    ──► CodePipeline PROD ──► CodeBuild ──�
 
 ### 1.5 EC2 — Serveurs d'application
 
-| | Intégration | Production |
-|---|---|---|
-| Type d'instance | `t2.micro` | `t3.small` |
-| Coût | **0€** (free tier 12 mois) | ~15€/mois |
-| Tag EC2 | `Env=integration` | `Env=prod` |
-| Conteneurs | App Java + MySQL | App Java + MySQL |
-| Profil Spring | `integration` | `prod` |
+| | Intégration       | Production |
+|---|-------------------|---|
+| Type d'instance | Spot EC2          | `t3.small` |
+| Coût | ~$0,023/heure     | ~15€/mois |
+| Tag EC2 | `ENV=integration` | `ENV=prod` |
+| Conteneurs | App Java + MySQL  | App Java + MySQL |
+| Profil Spring | `integration`     | `prod` |
+
+#### 1.5.1 Création des instances EC2
+Dans AWS EC2, faire une demande spot avec les paramètres suivant :
+  - Choisir un AMI Amazon Linux
+  - Paire de clés : acp-key-pair
+  - Groupe de sécurité : anywhere-ssh-web-security-group
+  - Capacité cible : 2 instances
+  - vCPU max = 1 et Mémoire max = 2 Gio
+  - Laisser les autres paramètres avec la valeur par défaut et cliquer sur LANCEMENT.
+
+Exécuter les commandes dans la console AWS :
+```
+$ aws ec2 create-tags --resources {id de l'instance} --tags Key=ENV,Value="integration"
+$ aws ec2 modify-instance-metadata-options --instance-id {id de l'instance} --instance-metadata-tags enabled
+```
+
+Installation de Docker Compose sur Amazon Linux :
+```
+$ uname -m (vérifier la version du processeur)
+$ sudo curl -SL https://github.com/docker/compose/releases/download/v5.1.1/docker-compose-linux-aarch64 -o /usr/local/bin/docker-compose
+$ sudo chmod +x /usr/local/bin/docker-compose
+$ docker-compose --version
+```
+Lien vers de dépôt GitHub : https://github.com/docker/compose/releases
 
 Les données MySQL sont persistées dans un **volume Docker monté sur le disque EBS** de l'instance.
 
-### 1.6 AWS SSM Parameter Store — Gestion des secrets
+### 1.6 Gestion des secrets dans AWS Systems Manager
 
 Tous les secrets sont stockés en tant que `SecureString` (chiffrés via KMS) :
 
 | Paramètre | Environnement |
 |---|---|
-| `/myapp/integration/db_password` | Intégration |
-| `/myapp/prod/db_password` | Production |
+| `/azurcarpark/integration/db_password` | Intégration |
+| `/azurcarpark/prod/db_password` | Production |
 
 Les scripts de déploiement récupèrent ces valeurs au moment du déploiement via `aws ssm get-parameter --with-decryption`.
 
@@ -83,10 +120,50 @@ Les scripts de déploiement récupèrent ces valeurs au moment du déploiement v
 
 | Rôle | Attaché à | Permissions principales |
 |---|---|---|
-| `CodePipelineRole` | CodePipeline | Déclencher CodeBuild, CodeDeploy, accès S3 |
-| `CodeBuildRole` | CodeBuild | Push ECR, lecture SSM, écriture CloudWatch Logs |
-| `CodeDeployRole` | CodeDeploy | Lecture EC2, accès S3 artefacts |
-| `EC2InstanceRole` | EC2 (les deux) | Pull ECR, lecture SSM, écriture CloudWatch Logs |
+| `CodePipelineRole` | CodePipeline | Déclencher CodeBuild/CodeDeploy, accès S3 artefacts, `iam:PassRole`, `codestar-connections:UseConnection`, `sns:Publish` (approbation) |
+| `CodeBuildRole` | CodeBuild | Push ECR (login + push layers), lecture S3 artefacts, écriture CloudWatch Logs |
+| `CodeDeployRole` | CodeDeploy | `ec2:DescribeInstances`, `ec2:DescribeTags`, lecture S3 artefacts |
+| `EC2InstanceRole` | EC2 (les deux) | Pull ECR, `ssm:GetParameter` sur `/azurcarpark/*`, `ec2:DescribeTags` (fallback tag `ENV`), `sts:GetCallerIdentity`, écriture CloudWatch Logs |
+
+### Détail des permissions par rôle
+
+**`CodePipelineRole`**
+```
+codebuild:StartBuild, codebuild:BatchGetBuilds
+codedeploy:CreateDeployment, codedeploy:GetDeployment,
+  codedeploy:GetDeploymentConfig, codedeploy:RegisterApplicationRevision
+s3:GetObject, s3:PutObject, s3:GetBucketVersioning
+iam:PassRole                            ← passer CodeBuildRole et CodeDeployRole
+codestar-connections:UseConnection      ← connexion GitHub source
+sns:Publish                             ← notifications approbation manuelle (pipeline prod)
+```
+
+**`CodeBuildRole`**
+```
+ecr:GetAuthorizationToken
+ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer, ecr:BatchGetImage
+ecr:PutImage, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload
+s3:GetObject, s3:PutObject              ← artefacts pipeline
+logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents
+```
+
+**`CodeDeployRole`**
+```
+ec2:DescribeInstances, ec2:DescribeTags ← ciblage des instances par tag ENV
+s3:GetObject, s3:GetObjectVersion       ← téléchargement des artefacts
+```
+
+**`EC2InstanceRole`**
+```
+ecr:GetAuthorizationToken
+ecr:BatchGetImage, ecr:GetDownloadUrlForLayer   ← docker pull
+ssm:GetParameter                                ← /azurcarpark/integration/* et /azurcarpark/prod/*
+ec2:DescribeTags                                ← fallback lecture tag ENV dans start_app.sh
+sts:GetCallerIdentity                           ← calcul ECR_REGISTRY dans les scripts de démarrage
+logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents
+```
+
+> ⚠️ L'option **"Allow instance metadata tags"** doit être activée sur chaque instance EC2 pour que `start_app.sh` puisse lire le tag `ENV` via IMDSv2 sans passer par l'API `ec2:DescribeTags`. Les deux mécanismes sont implémentés (IMDSv2 en priorité, API EC2 en fallback).
 
 ---
 
@@ -103,12 +180,13 @@ Les scripts de déploiement récupèrent ces valeurs au moment du déploiement v
    - docker push → ECR tag `develop`
    - Produit les artefacts (appspec.yml, scripts, docker-compose)
 4. CodeDeploy (deployment group `integration`) :
-   - Cible l'EC2 tagué Env=integration
-   - Exécute stop_server.sh → docker-compose down
-   - Exécute start_integration.sh :
-       * Lit DB_PASSWORD depuis SSM
+   - Cible l'EC2 tagué ENV=integration
+   - Exécute stop_server.sh → arrêt des conteneurs
+   - Exécute start_app.sh → lit le tag ENV → délègue à start_integration.sh :
+       * Lit DB_PASSWORD depuis SSM (/azurcarpark/integration/db_password)
        * docker-compose pull (image develop)
        * docker-compose up -d (avec docker-compose.integration.yml)
+   - Exécute validate_service.sh → poll /actuator/health (max 120s)
 5. Application disponible sur http://<ip-integration>:8080
 ```
 
@@ -124,12 +202,13 @@ Les scripts de déploiement récupèrent ces valeurs au moment du déploiement v
    - Une notification est envoyée (SNS/email)
    - Un responsable valide ou rejette le déploiement dans la console AWS
 5. CodeDeploy (deployment group `prod`) :
-   - Cible l'EC2 tagué Env=prod
-   - Exécute stop_server.sh → docker-compose down
-   - Exécute start_prod.sh :
-       * Lit DB_PASSWORD depuis SSM
+   - Cible l'EC2 tagué ENV=prod
+   - Exécute stop_server.sh → arrêt des conteneurs
+   - Exécute start_app.sh → lit le tag ENV → délègue à start_prod.sh :
+       * Lit DB_PASSWORD depuis SSM (/azurcarpark/prod/db_password)
        * docker-compose pull (image latest)
        * docker-compose up -d (avec docker-compose.prod.yml)
+   - Exécute validate_service.sh → poll /actuator/health (max 120s)
 6. Application disponible sur http://<ip-prod>:8080
 ```
 
@@ -139,16 +218,18 @@ Les scripts de déploiement récupèrent ces valeurs au moment du déploiement v
 
 ```
 demo/
-├── Dockerfile                        # Build de l'image Java
-├── docker-compose.yml                # Configuration de base (commune)
-├── docker-compose.integration.yml    # Surcharge intégration
-├── docker-compose.prod.yml           # Surcharge production
+├── Dockerfile                        # Image runtime Java (eclipse-temurin:21-jre-alpine)
+├── docker-compose.yml                # Configuration de base (commune — ne pas utiliser seul)
+├── docker-compose.integration.yml    # Surcharge intégration (tag develop)
+├── docker-compose.prod.yml           # Surcharge production (tag latest, limites mémoire)
 ├── buildspec.yml                     # Instructions CodeBuild
 ├── appspec.yml                       # Instructions CodeDeploy
 └── scripts/
-    ├── stop_server.sh                # Arrêt des conteneurs
-    ├── start_integration.sh          # Démarrage en intégration
-    └── start_prod.sh                 # Démarrage en production
+    ├── stop_server.sh                # Arrêt des conteneurs (ApplicationStop)
+    ├── start_app.sh                  # Dispatcher : lit tag ENV → délègue (ApplicationStart)
+    ├── start_integration.sh          # Démarrage environnement intégration
+    ├── start_prod.sh                 # Démarrage environnement production
+    └── validate_service.sh           # Poll /actuator/health (ValidateService)
 ```
 
 ---
@@ -201,11 +282,12 @@ Script cron à configurer sur chaque EC2 :
 
 ## 8. Checklist de mise en place
 
-- [ ] Créer les deux instances EC2 et les tagger (`Env=integration`, `Env=prod`)
+- [ ] Créer les deux instances EC2 et les tagger (`ENV=integration`, `ENV=prod`)
+- [ ] Activer l'option **"Allow instance metadata tags"** sur chaque instance EC2
 - [ ] Installer l'agent CodeDeploy sur chaque EC2
 - [ ] Attacher le rôle IAM `EC2InstanceRole` aux instances
 - [ ] Créer le repository ECR
-- [ ] Stocker les mots de passe dans SSM Parameter Store
+- [ ] Stocker les mots de passe dans SSM Parameter Store (`/azurcarpark/integration/db_password`, `/azurcarpark/prod/db_password`)
 - [ ] Créer les projets CodeBuild avec le rôle `CodeBuildRole`
 - [ ] Créer l'application CodeDeploy et les deux deployment groups
 - [ ] Créer les deux pipelines CodePipeline connectés à GitHub
@@ -213,3 +295,26 @@ Script cron à configurer sur chaque EC2 :
 - [ ] Tester un push sur `develop` → vérifier le déploiement intégration
 - [ ] Tester un push sur `main` → valider l'approbation → vérifier la prod
 - [ ] Configurer les backups MySQL + envoi S3
+
+## 9. Troubleshooting
+
+Vérifier la version du cli AWS (depuis une instances EC2) :
+```
+$ aws --version
+```
+
+Vérifier le service CodeDeploy des instances EC2 :
+```
+$ sudo systemctl status codedeploy-agent
+```
+
+Logs de l'agent CodeDeploy (depuis une instances EC2) :
+```
+$ sudo tail -f /var/log/aws/codedeploy-agent/codedeploy-agent.log
+```
+
+Vérifier Docker :
+```
+$ docker --version
+$ groups ec2-user (l'utilisateur doit appartenir au groupe Docker)
+```

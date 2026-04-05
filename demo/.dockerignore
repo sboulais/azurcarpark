@@ -1,0 +1,29 @@
+# Dossiers de build Maven — exclus sauf le JAR final de azurcarpark-boot
+**/target/
+!azurcarpark-boot/target/azurcarpark-boot-*.jar
+
+# Contrôle de version
+.git/
+.gitignore
+
+# CI/CD et documentation
+.github/
+docs/
+*.md
+AGENTS.md
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Fichiers de déploiement non nécessaires dans l'image
+docker-compose*.yml
+buildspec.yml
+appspec.yml
+scripts/
+
