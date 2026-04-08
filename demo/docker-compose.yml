@@ -36,6 +36,27 @@ services:
     networks:
       - azurcarpark-net
 
+  flyway:
+    image: flyway/flyway
+    container_name: azurcarpark-flyway
+    environment:
+      # URL de connexion identique à celle de l'application
+      FLYWAY_URL: "jdbc:mysql://db:3306/azurcarpark?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Paris"
+      FLYWAY_USER: azurcarpark
+      FLYWAY_PASSWORD: ${DB_PASSWORD}
+      # Nombre de tentatives de reconnexion si MySQL n'est pas encore prêt
+      FLYWAY_CONNECT_RETRIES: "10"
+    command: migrate
+    volumes:
+      # Les scripts SQL sont copiés sur l'EC2 par CodeDeploy (appspec.yml source: /)
+      - ./azurcarpark-boot/src/main/resources/db/migration:/flyway/sql
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - azurcarpark-net
+
   app:
     image: ${ECR_REGISTRY}/azurcarpark:${IMAGE_TAG}
     container_name: azurcarpark-app
@@ -52,6 +73,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      flyway:
+        # L'app ne démarre qu'après que Flyway ait terminé ses migrations (exit 0)
+        condition: service_completed_successfully
     restart: unless-stopped
     networks:
       - azurcarpark-net

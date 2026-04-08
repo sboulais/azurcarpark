@@ -98,5 +98,7 @@ artifacts:
     - docker-compose.integration.yml
     - docker-compose.prod.yml
     - scripts/**/*
+    # Scripts Flyway — montés dans le conteneur flyway/flyway par docker-compose
+    - azurcarpark-boot/src/main/resources/db/migration/**
   discard-paths: no
 

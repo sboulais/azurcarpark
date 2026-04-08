@@ -74,7 +74,7 @@ $ systemctl status codedeploy-agent
 | Type d'instance | Spot EC2          | `t3.small` |
 | Coût | ~$0,023/heure     | ~15€/mois |
 | Tag EC2 | `ENV=integration` | `ENV=prod` |
-| Conteneurs | App Java + MySQL  | App Java + MySQL |
+| Conteneurs | App Java + MySQL + Flyway (one-shot) | App Java + MySQL + Flyway (one-shot) |
 | Profil Spring | `integration`     | `prod` |
 
 #### 1.5.1 Création des instances EC2
@@ -176,16 +176,19 @@ logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents
 2. CodePipeline (myapp-integration) se déclenche automatiquement
 3. CodeBuild :
    - Clone le repo
-   - docker build → image Java
+   - docker build → image Java (linux/arm64)
    - docker push → ECR tag `develop`
-   - Produit les artefacts (appspec.yml, scripts, docker-compose)
+   - Produit les artefacts (appspec.yml, scripts, docker-compose, scripts SQL Flyway)
 4. CodeDeploy (deployment group `integration`) :
    - Cible l'EC2 tagué ENV=integration
-   - Exécute stop_server.sh → arrêt des conteneurs
+   - Exécute stop_server.sh → arrêt de azurcarpark-app, suppression de azurcarpark-flyway, arrêt de azurcarpark-db
    - Exécute start_app.sh → lit le tag ENV → délègue à start_integration.sh :
        * Lit DB_PASSWORD depuis SSM (/azurcarpark/integration/db_password)
-       * docker-compose pull (image develop)
-       * docker-compose up -d (avec docker-compose.integration.yml)
+       * docker-compose pull (image develop + flyway/flyway)
+       * docker-compose up -d (avec docker-compose.integration.yml) :
+           1. azurcarpark-db démarre et attend d'être healthy
+           2. azurcarpark-flyway (flyway/flyway) applique les migrations SQL puis s'arrête (exit 0)
+           3. azurcarpark-app démarre uniquement après la complétion de Flyway
    - Exécute validate_service.sh → poll /actuator/health (max 120s)
 5. Application disponible sur http://<ip-integration>:8080
 ```
@@ -196,18 +199,21 @@ logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents
 1. Pull Request mergée sur la branche `main`
 2. CodePipeline (myapp-prod) se déclenche automatiquement
 3. CodeBuild :
-   - docker build → image Java
+   - docker build → image Java (linux/arm64)
    - docker push → ECR tag `latest`
 4. ⏸️ Étape d'approbation manuelle :
    - Une notification est envoyée (SNS/email)
    - Un responsable valide ou rejette le déploiement dans la console AWS
 5. CodeDeploy (deployment group `prod`) :
    - Cible l'EC2 tagué ENV=prod
-   - Exécute stop_server.sh → arrêt des conteneurs
+   - Exécute stop_server.sh → arrêt de azurcarpark-app, suppression de azurcarpark-flyway, arrêt de azurcarpark-db
    - Exécute start_app.sh → lit le tag ENV → délègue à start_prod.sh :
        * Lit DB_PASSWORD depuis SSM (/azurcarpark/prod/db_password)
-       * docker-compose pull (image latest)
-       * docker-compose up -d (avec docker-compose.prod.yml)
+       * docker-compose pull (image latest + flyway/flyway)
+       * docker-compose up -d (avec docker-compose.prod.yml) :
+           1. azurcarpark-db démarre et attend d'être healthy
+           2. azurcarpark-flyway (flyway/flyway) applique les migrations SQL puis s'arrête (exit 0)
+           3. azurcarpark-app démarre uniquement après la complétion de Flyway
    - Exécute validate_service.sh → poll /actuator/health (max 120s)
 6. Application disponible sur http://<ip-prod>:8080
 ```
@@ -317,4 +323,20 @@ Vérifier Docker :
 ```
 $ docker --version
 $ groups ec2-user (l'utilisateur doit appartenir au groupe Docker)
+```
+
+Vérifier les logs Flyway (migrations) :
+```
+$ docker logs azurcarpark-flyway
+```
+
+Vérifier les logs de l'application :
+```
+$ docker logs azurcarpark-app
+$ docker logs -f azurcarpark-app (suivi en temps réel)
+```
+
+Lister l'état de tous les conteneurs (y compris les arrêtés) :
+```
+$ docker ps -a --filter "name=azurcarpark"
 ```

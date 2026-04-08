@@ -19,6 +19,12 @@ else
   echo "[stop_server] azurcarpark-app n'est pas en cours d'exécution."
 fi
 
+# Suppression du conteneur Flyway (déjà arrêté après les migrations, mais encore présent)
+if docker ps -aq --filter "name=azurcarpark-flyway" | grep -q .; then
+  echo "[stop_server] Suppression du conteneur azurcarpark-flyway (arrêté)..."
+  docker rm azurcarpark-flyway || true
+fi
+
 # Arrêt du conteneur MySQL (après l'app pour éviter les erreurs de connexion)
 if docker ps -q --filter "name=azurcarpark-db" | grep -q .; then
   echo "[stop_server] Arrêt de azurcarpark-db..."
