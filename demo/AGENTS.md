@@ -270,6 +270,7 @@ void setUp() {
 - Le package racine est `com.azurcarpark.demo` suivi du nom du module (ex. `com.azurcarpark.demo.common`).
 - Contrat REST documenté dans `docs/rest-contract.md` — conventions de routes, pagination, tri, réponses d'erreur et règles de mise en œuvre à respecter pour tout nouvel endpoint.
 - Exemples concrets d'application du contrat REST par ressource dans `docs/examples/` (ex. `parking-endpoints.md`).
+- Rapport Checkstyle disponible via `./mvnw site -pl azurcarpark-boot` (`maven-checkstyle-plugin:3.6.0`, configuration Sun par défaut — aucun fichier `checkstyle.xml` personnalisé, pas de gate de build).
 
 ---
 
@@ -715,3 +716,87 @@ Suit le même modèle que `ParkingServiceTest` :
 ### Pattern — test unitaire de contrôleur (ParkingSiteControllerTest)
 
 Suit le même modèle que `ParkingControllerTest` (MockMvc standalone) sans `PageableHandlerMethodArgumentResolver` (pas de pagination sur les sites).
+
+---
+
+## Intégration SOAP partenaire (P2.042)
+
+**Implémenté** dans `azurcarpark-integration`.
+
+### Partenaire de référence
+
+**AAM — Azur Access Maintenance** — premier prestataire pour les interventions sur les barrières. Le socle est **généraliste** : tout futur partenaire ajoute son implémentation dans `infrastructure/soap/<partenaire>/` sans modifier le contrat interne.
+
+Opérations SOAP : `createMaintenanceRequest`, `getMaintenanceRequestStatus`.
+
+### Structure réelle de `azurcarpark-integration`
+
+```text
+com.azurcarpark.demo.integration
+├── api/
+│   └── PartnerMaintenancePort.java           — seul point d'accès exposé hors du module
+├── application/
+│   ├── command/
+│   │   └── MaintenanceRequestCommand.java    — record (incidentType, severity : enums internes)
+│   ├── model/
+│   │   ├── MaintenanceIncidentType.java      — enum interne : BARRIER_STUCK_OPEN, …, OTHER
+│   │   ├── MaintenanceSeverity.java          — enum interne : LOW, MEDIUM, HIGH, CRITICAL
+│   │   ├── MaintenanceRequestStatus.java     — enum interne : PENDING, …, CANCELLED
+│   │   └── PartnerMaintenanceError.java      — record immuable d'erreur applicatif (découplé de PartnerMaintenanceFault) ; factory method : PartnerMaintenanceError.from(fault)
+│   └── result/
+│       ├── MaintenanceRequestResult.java     — record (status : MaintenanceRequestStatus)
+│       └── MaintenanceRequestStatusResult.java
+├── infrastructure/
+│   └── soap/
+│       ├── aam/
+│       │   ├── generated/                    — classes CXF générées depuis le WSDL (target/ — ne pas modifier)
+│       │   └── mapper/
+│       │       ├── AamMaintenanceSoapRequestMapper.java   — @Component
+│       │       └── AamMaintenanceSoapResponseMapper.java  — @Component
+│       └── model/
+│           └── PartnerMaintenanceFault.java  — exception checked propagée par PartnerMaintenancePort
+└── log/
+    ├── SoapExchange.java                     — record immuable d'un échange SOAP
+    └── SoapExchangeLogger.java               — @Service de journalisation (voir P1.007)
+```
+
+WSDL versionné : `azurcarpark-integration/src/main/resources/wsdl/aam-maintenance.wsdl`
+
+Régénérer les artefacts : `./mvnw generate-sources -pl azurcarpark-integration`
+
+### Enums internes ↔ SOAP AAM
+
+Les noms d'enum internes sont **identiques** aux valeurs SOAP — la conversion n'utilise pas de table de correspondance :
+
+| Enum interne | Enum SOAP | Conversion |
+|---|---|---|
+| `MaintenanceIncidentType` | `IncidentType` | `IncidentType.fromValue(e.name())` |
+| `MaintenanceSeverity` | `Severity` | `Severity.fromValue(e.name())` |
+| `MaintenanceRequestStatus` | `MaintenanceStatus` | `MaintenanceRequestStatus.valueOf(s.name())` |
+
+> Pour un futur partenaire dont les valeurs diffèrent, implémenter une table de correspondance explicite dans son mapper.
+
+### Règles d'architecture
+
+- Les classes dans `infrastructure.soap.aam.generated` ne sont **jamais exposées** hors du module — seul `api/PartnerMaintenancePort` est accessible depuis l'extérieur.
+- Le métier interne (`application/`) ne dépend pas des classes générées WSDL.
+- Les mappers sont **AAM-spécifiques** (`aam/mapper/`) — chaque futur partenaire a son propre sous-package `infrastructure/soap/<partenaire>/`.
+- La gestion runtime (timeouts, auth, retry, circuit-breaker) est hors périmètre P2.042 → **P2.043**.
+- L'orchestration applicative et la journalisation des échanges → **P2.044**.
+
+### Tests (34 tests, 0 échec)
+
+| Classe de test | Couche |
+|---|---|
+| `AamMaintenanceSoapRequestMapperTest` | mapper requête |
+| `AamMaintenanceSoapResponseMapperTest` | mapper réponse |
+| `AamMaintenanceMarshallingTest` | marshalling JAXB |
+| `PartnerMaintenanceFaultTest` | modèle fault |
+| `PartnerMaintenanceErrorTest` | modèle erreur applicatif |
+| `SoapExchangeLoggerTest` | journalisation |
+
+### Documentation
+
+- `docs/partner-soap-contract.md` — opérations, structures de message, types énumérés, faults.
+- `docs/partner-soap-mapping.md` — logique de mapping champ par champ, conversions temporelles, procédure de régénération, ajout d'un nouveau partenaire.
+

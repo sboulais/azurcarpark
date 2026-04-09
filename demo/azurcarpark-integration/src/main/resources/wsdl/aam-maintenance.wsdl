@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WSDL du partenaire AAM — Azur Access Maintenance
+  Contrat de référence pour P2.042 : déclaration de panne de barrière + suivi d'intervention.
+
+  Namespace   : http://services.azur-access-maintenance.fr/maintenance/v1
+  Service     : AamMaintenanceService
+  Port        : AamMaintenancePort
+  Opérations  : createMaintenanceRequest / getMaintenanceRequestStatus
+
+  Ce WSDL est simulé pour cadrer la première itération SOAP.
+  Pour régénérer les artefacts Java : ./mvnw generate-sources -pl azurcarpark-integration
+-->
+<definitions
+        xmlns="http://schemas.xmlsoap.org/wsdl/"
+        xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+        xmlns:tns="http://services.azur-access-maintenance.fr/maintenance/v1"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        targetNamespace="http://services.azur-access-maintenance.fr/maintenance/v1"
+        name="AamMaintenanceService">
+
+    <types>
+        <xsd:schema targetNamespace="http://services.azur-access-maintenance.fr/maintenance/v1">
+
+            <!-- ============================================================ -->
+            <!-- Types simples (énumérations)                                 -->
+            <!-- ============================================================ -->
+
+            <xsd:simpleType name="IncidentType">
+                <xsd:restriction base="xsd:string">
+                    <xsd:enumeration value="BARRIER_STUCK_OPEN"/>
+                    <xsd:enumeration value="BARRIER_STUCK_CLOSED"/>
+                    <xsd:enumeration value="BARRIER_DAMAGED"/>
+                    <xsd:enumeration value="SENSOR_FAILURE"/>
+                    <xsd:enumeration value="OTHER"/>
+                </xsd:restriction>
+            </xsd:simpleType>
+
+            <xsd:simpleType name="Severity">
+                <xsd:restriction base="xsd:string">
+                    <xsd:enumeration value="LOW"/>
+                    <xsd:enumeration value="MEDIUM"/>
+                    <xsd:enumeration value="HIGH"/>
+                    <xsd:enumeration value="CRITICAL"/>
+                </xsd:restriction>
+            </xsd:simpleType>
+
+            <xsd:simpleType name="MaintenanceStatus">
+                <xsd:restriction base="xsd:string">
+                    <xsd:enumeration value="PENDING"/>
+                    <xsd:enumeration value="ACCEPTED"/>
+                    <xsd:enumeration value="IN_PROGRESS"/>
+                    <xsd:enumeration value="COMPLETED"/>
+                    <xsd:enumeration value="REJECTED"/>
+                    <xsd:enumeration value="CANCELLED"/>
+                </xsd:restriction>
+            </xsd:simpleType>
+
+            <xsd:simpleType name="FaultCode">
+                <xsd:restriction base="xsd:string">
+                    <xsd:enumeration value="INVALID_REQUEST"/>
+                    <xsd:enumeration value="UNKNOWN_EQUIPMENT"/>
+                    <xsd:enumeration value="DUPLICATE_REQUEST"/>
+                    <xsd:enumeration value="SERVICE_UNAVAILABLE"/>
+                    <xsd:enumeration value="TECHNICAL_ERROR"/>
+                </xsd:restriction>
+            </xsd:simpleType>
+
+            <!-- ============================================================ -->
+            <!-- Opération : createMaintenanceRequest                          -->
+            <!-- ============================================================ -->
+
+            <xsd:element name="CreateMaintenanceRequestRequest">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="parkingSiteCode" type="xsd:string"/>
+                        <xsd:element name="barrierCode"     type="xsd:string"/>
+                        <xsd:element name="incidentType"    type="tns:IncidentType"/>
+                        <xsd:element name="severity"        type="tns:Severity"/>
+                        <xsd:element name="description"     type="xsd:string" minOccurs="0"/>
+                        <xsd:element name="reportedAt"      type="xsd:dateTime"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+
+            <xsd:element name="CreateMaintenanceRequestResponse">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="partnerRequestId"    type="xsd:string"/>
+                        <xsd:element name="status"              type="tns:MaintenanceStatus"/>
+                        <xsd:element name="estimatedResponseAt" type="xsd:dateTime" minOccurs="0"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+
+            <!-- ============================================================ -->
+            <!-- Opération : getMaintenanceRequestStatus                       -->
+            <!-- ============================================================ -->
+
+            <xsd:element name="GetMaintenanceRequestStatusRequest">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="partnerRequestId" type="xsd:string"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+
+            <xsd:element name="GetMaintenanceRequestStatusResponse">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="partnerRequestId" type="xsd:string"/>
+                        <xsd:element name="status"           type="tns:MaintenanceStatus"/>
+                        <xsd:element name="updatedAt"        type="xsd:dateTime"/>
+                        <xsd:element name="technicianName"   type="xsd:string" minOccurs="0"/>
+                        <xsd:element name="resolutionNotes"  type="xsd:string" minOccurs="0"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+
+            <!-- ============================================================ -->
+            <!-- Fault SOAP structurant                                        -->
+            <!-- ============================================================ -->
+
+            <xsd:element name="MaintenanceFault">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="faultCode"    type="tns:FaultCode"/>
+                        <xsd:element name="faultMessage" type="xsd:string"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+
+        </xsd:schema>
+    </types>
+
+    <!-- ================================================================ -->
+    <!-- Messages                                                          -->
+    <!-- ================================================================ -->
+
+    <message name="CreateMaintenanceRequestRequest">
+        <part name="parameters" element="tns:CreateMaintenanceRequestRequest"/>
+    </message>
+    <message name="CreateMaintenanceRequestResponse">
+        <part name="parameters" element="tns:CreateMaintenanceRequestResponse"/>
+    </message>
+
+    <message name="GetMaintenanceRequestStatusRequest">
+        <part name="parameters" element="tns:GetMaintenanceRequestStatusRequest"/>
+    </message>
+    <message name="GetMaintenanceRequestStatusResponse">
+        <part name="parameters" element="tns:GetMaintenanceRequestStatusResponse"/>
+    </message>
+
+    <message name="MaintenanceFaultMessage">
+        <part name="fault" element="tns:MaintenanceFault"/>
+    </message>
+
+    <!-- ================================================================ -->
+    <!-- PortType                                                          -->
+    <!-- ================================================================ -->
+
+    <portType name="AamMaintenancePortType">
+
+        <operation name="createMaintenanceRequest">
+            <input  message="tns:CreateMaintenanceRequestRequest"/>
+            <output message="tns:CreateMaintenanceRequestResponse"/>
+            <fault  name="MaintenanceFault" message="tns:MaintenanceFaultMessage"/>
+        </operation>
+
+        <operation name="getMaintenanceRequestStatus">
+            <input  message="tns:GetMaintenanceRequestStatusRequest"/>
+            <output message="tns:GetMaintenanceRequestStatusResponse"/>
+            <fault  name="MaintenanceFault" message="tns:MaintenanceFaultMessage"/>
+        </operation>
+
+    </portType>
+
+    <!-- ================================================================ -->
+    <!-- Binding — document / literal                                      -->
+    <!-- ================================================================ -->
+
+    <binding name="AamMaintenanceBinding" type="tns:AamMaintenancePortType">
+        <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+
+        <operation name="createMaintenanceRequest">
+            <soap:operation soapAction="http://services.azur-access-maintenance.fr/maintenance/v1/createMaintenanceRequest"/>
+            <input> <soap:body use="literal"/></input>
+            <output><soap:body use="literal"/></output>
+            <fault name="MaintenanceFault"><soap:fault name="MaintenanceFault" use="literal"/></fault>
+        </operation>
+
+        <operation name="getMaintenanceRequestStatus">
+            <soap:operation soapAction="http://services.azur-access-maintenance.fr/maintenance/v1/getMaintenanceRequestStatus"/>
+            <input> <soap:body use="literal"/></input>
+            <output><soap:body use="literal"/></output>
+            <fault name="MaintenanceFault"><soap:fault name="MaintenanceFault" use="literal"/></fault>
+        </operation>
+
+    </binding>
+
+    <!-- ================================================================ -->
+    <!-- Service                                                           -->
+    <!-- ================================================================ -->
+
+    <service name="AamMaintenanceService">
+        <port name="AamMaintenancePort" binding="tns:AamMaintenanceBinding">
+            <soap:address location="https://services.azur-access-maintenance.fr/maintenance/v1"/>
+        </port>
+    </service>
+
+</definitions>
+

@@ -10,6 +10,11 @@
     </parent>
     <artifactId>azurcarpark-integration</artifactId>
     <description>Ce module gère les intégrations externes, en particulier les services SOAP des partenaires.</description>
+
+    <properties>
+        <cxf.version>4.0.5</cxf.version>
+    </properties>
+
     <dependencies>
         <!-- Types partagés : CorrelationIdHolder, SLF4J -->
         <dependency>
@@ -17,11 +22,65 @@
             <artifactId>azurcarpark-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+
+        <!-- JAX-WS API — annotations des stubs générés (@WebService, @WebFault...) -->
+        <dependency>
+            <groupId>jakarta.xml.ws</groupId>
+            <artifactId>jakarta.xml.ws-api</artifactId>
+            <version>4.0.2</version>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Implémentation JAXB pour les tests de marshalling / unmarshalling -->
+        <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Génération des stubs Java depuis le WSDL AAM.
+                Commande : ./mvnw generate-sources -pl azurcarpark-integration
+                Package cible : com.azurcarpark.demo.integration.infrastructure.soap.aam.generated
+                Ne JAMAIS modifier manuellement les fichiers du package generated/.
+            -->
+            <plugin>
+                <groupId>org.apache.cxf</groupId>
+                <artifactId>cxf-codegen-plugin</artifactId>
+                <version>${cxf.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-aam-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>wsdl2java</goal>
+                        </goals>
+                        <configuration>
+                            <wsdlOptions>
+                                <wsdlOption>
+                                    <wsdl>${project.basedir}/src/main/resources/wsdl/aam-maintenance.wsdl</wsdl>
+                                    <packagenames>
+                                        <packagename>com.azurcarpark.demo.integration.infrastructure.soap.aam.generated</packagename>
+                                    </packagenames>
+                                    <extraargs>
+                                        <!-- Référence classpath pour éviter un chemin absolu dans @WebServiceClient -->
+                                        <extraarg>-wsdlLocation</extraarg>
+                                        <extraarg>classpath:wsdl/aam-maintenance.wsdl</extraarg>
+                                    </extraargs>
+                                </wsdlOption>
+                            </wsdlOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
