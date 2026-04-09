@@ -21,6 +21,7 @@ public enum ErrorCode {
     ACCESS_DENIED,
 
     // --- Erreurs techniques ---
-    INTERNAL_ERROR
+    INTERNAL_ERROR,
+    PARTNER_SOAP_ERROR
 }
 

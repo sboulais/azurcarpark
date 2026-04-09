@@ -35,3 +35,14 @@ info:
     description: Application de gestion des parkings de la métropole de Nice
     version: 0.0.1-SNAPSHOT
 
+# Intégration partenaires — profil dev (stub ou endpoint de test AAM)
+integration:
+  aam:
+    endpoint-url: https://services.azur-access-maintenance.fr/maintenance/v1
+    username: azurcarpark-dev
+    password: ${AAM_PASSWORD:secret-dev}
+    connect-timeout-ms: 5000
+    receive-timeout-ms: 15000
+    max-retries: 2
+    retry-delay-ms: 500
+

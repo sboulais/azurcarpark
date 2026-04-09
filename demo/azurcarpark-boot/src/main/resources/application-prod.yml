@@ -43,3 +43,15 @@ management:
       show-details: never
       show-components: never
 
+# Intégration partenaires — environnement de production
+# AAM_PASSWORD injecté par docker-compose (variable d'environnement Docker)
+integration:
+  aam:
+    endpoint-url: https://services.azur-access-maintenance.fr/maintenance/v1
+    username: azurcarpark-prod
+    password: ${AAM_PASSWORD}
+    connect-timeout-ms: 5000
+    receive-timeout-ms: 15000
+    max-retries: 3
+    retry-delay-ms: 1000
+

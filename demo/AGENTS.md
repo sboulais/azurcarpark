@@ -129,15 +129,18 @@ Variables exportées par les scripts avant `docker-compose` : `ECR_REGISTRY`, `I
 - **intégration** : image taguée `develop`, données MySQL dans `/data/mysql/integration`.
 - **production** : image taguée `latest`, données MySQL dans `/data/mysql/prod`, limites mémoire (`app` 768 Mo, `db` 512 Mo — dimensionné pour EC2 t3.small 2 Go RAM).
 - MySQL en conteneur : image `mysql:9.4`, données sur bind-mount EBS (survivent à `docker-compose down`).
-- L'application attend que MySQL soit `healthy` avant de démarrer (`depends_on: condition: service_healthy`).
+- **Conteneur `flyway`** (`flyway/flyway`) : exécute les migrations SQL **avant** le démarrage de l'application. Monte `./azurcarpark-boot/src/main/resources/db/migration` → `/flyway/sql`. `restart: "no"` — s'arrête après la migration.
+- L'application attend que MySQL soit `healthy` **et** que Flyway ait terminé avec succès (`depends_on: db: condition: service_healthy` + `flyway: condition: service_completed_successfully`).
+- **Flyway désactivé dans l'application** en profils `integration` et `prod` (`spring.flyway.enabled: false`) — les migrations sont exclusivement pilotées par le conteneur Docker. Seul le profil `dev` (et `flyway:migrate`) active Flyway dans l'application.
 
 ### Pipeline CI/CD (CodeBuild + CodeDeploy)
 
 **`buildspec.yml`** — exécuté par AWS CodeBuild :
 1. Runtime : Java 21 Corretto.
-2. `pre_build` : connexion ECR (`aws ecr get-login-password`), calcul `ECR_REGISTRY` et `COMMIT_HASH` (7 premiers caractères du commit).
+2. `pre_build` : `cd demo` (le dépôt n'a pas `demo/` à sa racine), connexion ECR (`aws ecr get-login-password`), calcul `ECR_REGISTRY` et `COMMIT_HASH` (7 premiers caractères du commit).
 3. `build` : `./mvnw clean package -DskipITs -B --no-transfer-progress` puis `docker build` + double tag (`IMAGE_TAG` + `COMMIT_HASH`).
-4. `post_build` : `docker push` des deux tags.
+4. `post_build` : `docker push` des deux tags (reconstruit `ECR_REGISTRY` et `COMMIT_HASH` car `post_build` peut démarrer dans un nouveau shell).
+5. `artifacts` : transmet à CodeDeploy via S3 — `appspec.yml`, les fichiers `docker-compose*.yml`, `scripts/**/*` et **`azurcarpark-boot/src/main/resources/db/migration/**`** (scripts SQL montés par le conteneur Flyway). `base-directory: demo`, `discard-paths: no`.
 
 > Les tests Testcontainers (`*IntegrationTest`) sont **exclus** (`-DskipITs`) car Docker-in-Docker n'est pas disponible dans CodeBuild standard. Les exécuter localement via `./mvnw verify -pl azurcarpark-boot`.
 
@@ -147,6 +150,7 @@ Rapports Surefire publiés dans CodeBuild : `demo/**/surefire-reports/TEST-*.xml
 
 **`appspec.yml`** — exécuté par AWS CodeDeploy sur EC2 :
 - Copie les fichiers de l'artefact S3 vers `/home/ec2-user/azurcarpark`.
+- `permissions` : rend les fichiers `*.sh` du répertoire `scripts/` exécutables (mode 755, owner `root`) après la copie.
 - Hook `ApplicationStop` → `scripts/stop_server.sh` (arrêt gracieux `azurcarpark-app` puis `azurcarpark-db`).
 - Hook `ApplicationStart` → `scripts/start_app.sh` (détecte l'environnement et délègue).
 - Hook `ValidateService` → `scripts/validate_service.sh` (poll `GET /actuator/health` — max 12 × 10s ; exit ≠ 0 → rollback CodeDeploy).
@@ -156,14 +160,16 @@ Rapports Surefire publiés dans CodeBuild : `demo/**/surefire-reports/TEST-*.xml
 | Script | Rôle |
 |---|---|
 | `start_app.sh` | Lit le tag EC2 `ENV` via IMDSv2 (fallback API EC2) → délègue à `start_integration.sh` ou `start_prod.sh` |
-| `start_integration.sh` | SSM `/azurcarpark/integration/db_password` → connexion ECR → `IMAGE_TAG=develop` → `docker-compose` integration |
-| `start_prod.sh` | SSM `/azurcarpark/prod/db_password` → connexion ECR → `IMAGE_TAG=latest` → `docker-compose` prod |
-| `stop_server.sh` | `docker stop/rm azurcarpark-app` puis `azurcarpark-db` puis `docker network rm azurcarpark-net` |
+| `start_integration.sh` | SSM `/azurcarpark/integration/db_password` → `aws sts get-caller-identity` (calcul `ACCOUNT_ID`) → connexion ECR → `docker-compose pull` → `IMAGE_TAG=develop` → `docker-compose` integration |
+| `start_prod.sh` | SSM `/azurcarpark/prod/db_password` → `aws sts get-caller-identity` (calcul `ACCOUNT_ID`) → connexion ECR → `docker-compose pull` → `IMAGE_TAG=latest` → `docker-compose` prod |
+| `stop_server.sh` | `docker stop/rm azurcarpark-app` → `docker rm azurcarpark-flyway` (déjà arrêté, encore présent) → `docker stop/rm azurcarpark-db` → `docker network rm azurcarpark-net` |
 | `validate_service.sh` | Poll `http://localhost:8080/actuator/health` ; échec = rollback CodeDeploy |
 
 Permissions IAM requises sur l'EC2InstanceRole :
 - `ssm:GetParameter` sur `/azurcarpark/integration/*` et `/azurcarpark/prod/*`
 - `ecr:GetAuthorizationToken` + `ecr:BatchGetImage` + `ecr:GetDownloadUrlForLayer`
+- `sts:GetCallerIdentity` — requis par `start_integration.sh` et `start_prod.sh` pour calculer `ACCOUNT_ID` via `aws sts get-caller-identity`
+- `ec2:DescribeTags` — requis par `start_app.sh` pour le fallback de lecture du tag `ENV` quand les tags metadata IMDSv2 ne sont pas activés
 - Option `Allow instance metadata tags` activée sur l'instance EC2 (pour `start_app.sh` — tag `ENV`).
 
 ---
@@ -737,21 +743,26 @@ com.azurcarpark.demo.integration
 │   └── PartnerMaintenancePort.java           — seul point d'accès exposé hors du module
 ├── application/
 │   ├── command/
-│   │   └── MaintenanceRequestCommand.java    — record (incidentType, severity : enums internes)
+│   │   └── MaintenanceRequestCommand.java    — record (parkingSiteCode, barrierCode, incidentType, severity, description, reportedAt)
 │   ├── model/
 │   │   ├── MaintenanceIncidentType.java      — enum interne : BARRIER_STUCK_OPEN, …, OTHER
 │   │   ├── MaintenanceSeverity.java          — enum interne : LOW, MEDIUM, HIGH, CRITICAL
 │   │   ├── MaintenanceRequestStatus.java     — enum interne : PENDING, …, CANCELLED
 │   │   └── PartnerMaintenanceError.java      — record immuable d'erreur applicatif (découplé de PartnerMaintenanceFault) ; factory method : PartnerMaintenanceError.from(fault)
 │   └── result/
-│       ├── MaintenanceRequestResult.java     — record (status : MaintenanceRequestStatus)
-│       └── MaintenanceRequestStatusResult.java
+│       ├── MaintenanceRequestResult.java     — record (partnerRequestId, status, estimatedResponseAt)
+│       └── MaintenanceRequestStatusResult.java — record (partnerRequestId, status, updatedAt, technicianName, resolutionNotes)
 ├── infrastructure/
 │   └── soap/
 │       ├── aam/
+│       │   ├── config/
+│       │   │   ├── AamSoapProperties.java         — @ConfigurationProperties(prefix="integration.aam") (P2.043)
+│       │   │   └── AamSoapClientConfig.java        — @Configuration : proxy CXF + timeouts + Basic Auth (P2.043)
+│       │   ├── client/
+│       │   │   └── AamMaintenanceAdapter.java      — @Component implements PartnerMaintenancePort (P2.043)
 │       │   ├── generated/                    — classes CXF générées depuis le WSDL (target/ — ne pas modifier)
 │       │   └── mapper/
-│       │       ├── AamMaintenanceSoapRequestMapper.java   — @Component
+│       │       ��── AamMaintenanceSoapRequestMapper.java   — @Component
 │       │       └── AamMaintenanceSoapResponseMapper.java  — @Component
 │       └── model/
 │           └── PartnerMaintenanceFault.java  — exception checked propagée par PartnerMaintenancePort
@@ -781,7 +792,7 @@ Les noms d'enum internes sont **identiques** aux valeurs SOAP — la conversion 
 - Les classes dans `infrastructure.soap.aam.generated` ne sont **jamais exposées** hors du module — seul `api/PartnerMaintenancePort` est accessible depuis l'extérieur.
 - Le métier interne (`application/`) ne dépend pas des classes générées WSDL.
 - Les mappers sont **AAM-spécifiques** (`aam/mapper/`) — chaque futur partenaire a son propre sous-package `infrastructure/soap/<partenaire>/`.
-- La gestion runtime (timeouts, auth, retry, circuit-breaker) est hors périmètre P2.042 → **P2.043**.
+- La gestion runtime (timeouts, auth, retry, circuit-breaker) est hors périmètre P2.042 → **implémentée en P2.043**.
 - L'orchestration applicative et la journalisation des échanges → **P2.044**.
 
 ### Tests (34 tests, 0 échec)
@@ -799,4 +810,76 @@ Les noms d'enum internes sont **identiques** aux valeurs SOAP — la conversion 
 
 - `docs/partner-soap-contract.md` — opérations, structures de message, types énumérés, faults.
 - `docs/partner-soap-mapping.md` — logique de mapping champ par champ, conversions temporelles, procédure de régénération, ajout d'un nouveau partenaire.
+
+---
+
+## Intégration SOAP partenaire — Client runtime AAM (P2.043)
+
+**Implémenté** dans `azurcarpark-integration`.
+
+### Composants ajoutés
+
+| Classe | Package | Rôle |
+|---|---|---|
+| `AamSoapProperties` | `infrastructure.soap.aam.config` | `@ConfigurationProperties(prefix="integration.aam")` — endpoint, auth, timeouts, retry |
+| `AamSoapClientConfig` | `infrastructure.soap.aam.config` | `@Configuration` — crée le proxy CXF `AamMaintenancePortType` avec Basic Auth et timeouts |
+| `AamMaintenanceAdapter` | `infrastructure.soap.aam.client` | `@Component implements PartnerMaintenancePort` — adaptateur runtime avec retry et logs |
+
+### Propriétés de configuration (`integration.aam.*`)
+
+| Propriété | Défaut | Description |
+|---|---|---|
+| `endpoint-url` | — | URL endpoint SOAP AAM **(obligatoire)** |
+| `username` | — | Identifiant Basic Auth **(obligatoire)** |
+| `password` | — | Mot de passe Basic Auth — **ne jamais logger** **(obligatoire)** |
+| `connect-timeout-ms` | `5000` | Timeout TCP connexion (ms) |
+| `receive-timeout-ms` | `15000` | Timeout réception réponse (ms) |
+| `max-retries` | `2` | Retries supplémentaires après la 1re tentative |
+| `retry-delay-ms` | `500` | Délai fixe entre tentatives (ms) |
+
+> `AAM_PASSWORD` est injecté par Docker en profils `integration` et `prod` (même pattern que `DB_PASSWORD`).
+
+### Stratégie de retry
+
+- **Retryables** : faults `SERVICE_UNAVAILABLE`, `TECHNICAL_ERROR` + toute `WebServiceException`
+- **Non retryables** (propagation immédiate) : `INVALID_REQUEST`, `UNKNOWN_EQUIPMENT`, `DUPLICATE_REQUEST`
+- Tentatives totales = `1 + max-retries`. Délai fixe (`retry-delay-ms`) entre tentatives.
+- Retries épuisés sur fault → `PartnerMaintenanceFault` ; sur erreur réseau → `TechnicalException(PARTNER_SOAP_ERROR)`
+
+### Dépendances CXF runtime ajoutées au POM `azurcarpark-integration`
+
+```xml
+<dependency>
+    <groupId>org.apache.cxf</groupId>
+    <artifactId>cxf-rt-frontend-jaxws</artifactId>    <!-- JaxWsProxyFactoryBean, ClientProxy -->
+    <version>${cxf.version}</version>
+</dependency>
+<dependency>
+    <groupId>org.apache.cxf</groupId>
+    <artifactId>cxf-rt-transports-http</artifactId>   <!-- HTTPConduit, HTTPClientPolicy -->
+    <version>${cxf.version}</version>
+</dependency>
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-autoconfigure</artifactId> <!-- @ConfigurationProperties -->
+</dependency>
+```
+
+### Code d'erreur ajouté dans `ErrorCode`
+
+`PARTNER_SOAP_ERROR` — levé par `TechnicalException` quand un appel SOAP AAM échoue après épuisement des retries ou sur interruption.
+
+### Tests (18 tests, 0 échec — P2.043)
+
+| Classe de test | Package | Nb tests |
+|---|---|---|
+| `AamSoapPropertiesTest` | `config` | 3 |
+| `AamSoapClientConfigTest` | `config` | 2 |
+| `AamMaintenanceAdapterTest` | `client` | 13 |
+
+`AamMaintenanceAdapterTest` suit le pattern `@ExtendWith(MockitoExtension.class)` + `@MockitoSettings(strictness = Strictness.LENIENT)`. Le délai de retry est fixé à `0 ms` dans les tests.
+
+### Documentation
+
+- `docs/partner-soap-client.md` — architecture, propriétés, authentification, timeouts, retry, gestion des faults, tests, limites V1.
 

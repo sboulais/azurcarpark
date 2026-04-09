@@ -30,6 +30,24 @@
             <version>4.0.2</version>
         </dependency>
 
+        <!-- CXF runtime client JAX-WS — JaxWsProxyFactoryBean, ClientProxy -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-frontend-jaxws</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+        <!-- CXF transport HTTP — HTTPConduit, HTTPClientPolicy, AuthorizationPolicy -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-transports-http</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+        <!-- @ConfigurationProperties / @EnableConfigurationProperties -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
