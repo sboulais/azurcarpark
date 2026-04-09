@@ -23,6 +23,8 @@ services:
       MYSQL_DATABASE: azurcarpark
       MYSQL_USER: azurcarpark
       MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:3306:3306"
     volumes:
       # Bind mount vers EBS — les données survivent à docker-compose down
       - ${DATA_DIR}:/var/lib/mysql
@@ -61,7 +63,7 @@ services:
     image: ${ECR_REGISTRY}/azurcarpark:${IMAGE_TAG}
     container_name: azurcarpark-app
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       # Surcharge de la datasource via env vars Spring Boot
