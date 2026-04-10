@@ -1,5 +1,19 @@
-﻿title,description,due_date,milestone,type
-P1.001 — US-20 — Initialiser le squelette Spring Boot modulaire,"## Contexte
+# Liste des tâches — AzurCarPark
+
+_Généré à partir de `gitlab_taches_parcs_azur_task_type_updated.csv`._
+
+## Synthèse
+
+- Nombre total de tâches : **56**
+- P1 : **34** tâches
+- P2 : **20** tâches
+- P3 : **2** tâches
+
+## Tâches
+
+## P1.001 — US-20 — Initialiser le squelette Spring Boot modulaire
+
+## Contexte
 - Référence backlog : US-20
 - Domaine : Socle technique
 
@@ -16,8 +30,13 @@ P1.001 — US-20 — Initialiser le squelette Spring Boot modulaire,"## Contexte
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : aucune",,,Task
-"P1.002 — US-20 — Configurer MySQL, Flyway et la stratégie de tests d’intégration","## Contexte
+- Dépendances : aucune
+
+**Type** : Task
+
+## P1.002 — US-20 — Configurer MySQL, Flyway et la stratégie de tests d’intégration
+
+## Contexte
 - Référence backlog : US-20
 - Domaine : Socle technique
 
@@ -34,8 +53,13 @@ P1.001 — US-20 — Initialiser le squelette Spring Boot modulaire,"## Contexte
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-001",,,Task
-P1.003 — US-20 — Mettre en place le modèle d’erreur REST commun,"## Contexte
+- Dépendances : DEV-001
+
+**Type** : Task
+
+## P1.003 — US-20 — Mettre en place le modèle d’erreur REST commun
+
+## Contexte
 - Référence backlog : US-20
 - Domaine : API REST
 
@@ -52,8 +76,13 @@ P1.003 — US-20 — Mettre en place le modèle d’erreur REST commun,"## Conte
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-001",,,Task
-P1.004 — US-21 — Configurer l’authentification et le socle d’autorisation,"## Contexte
+- Dépendances : DEV-001
+
+**Type** : Task
+
+## P1.004 — US-21 — Configurer l’authentification et le socle d’autorisation
+
+## Contexte
 - Référence backlog : US-21
 - Domaine : Sécurité
 
@@ -70,8 +99,13 @@ P1.004 — US-21 — Configurer l’authentification et le socle d’autorisatio
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-001, DEV-003",,,Task
-P1.005 — US-21 — Mettre en place le socle d’audit technique et fonctionnel,"## Contexte
+- Dépendances : DEV-001, DEV-003
+
+**Type** : Task
+
+## P1.005 — US-21 — Mettre en place le socle d’audit technique et fonctionnel
+
+## Contexte
 - Référence backlog : US-21
 - Domaine : Audit
 
@@ -88,8 +122,13 @@ P1.005 — US-21 — Mettre en place le socle d’audit technique et fonctionnel
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-001, DEV-004",,,Task
-P1.006 — US-20 — Configurer OpenAPI et les conventions de contrat REST,"## Contexte
+- Dépendances : DEV-001, DEV-004
+
+**Type** : Task
+
+## P1.006 — US-20 — Configurer OpenAPI et les conventions de contrat REST
+
+## Contexte
 - Référence backlog : US-20
 - Domaine : Documentation API
 
@@ -106,8 +145,13 @@ P1.006 — US-20 — Configurer OpenAPI et les conventions de contrat REST,"## C
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-001, DEV-003",,,Task
-"P1.007 — US-20 — Mettre en place les endpoints de santé, logs structurés et métriques","## Contexte
+- Dépendances : DEV-001, DEV-003
+
+**Type** : Task
+
+## P1.007 — US-20 — Mettre en place les endpoints de santé, logs structurés et métriques
+
+## Contexte
 - Référence backlog : US-20
 - Domaine : Exploitation
 
@@ -124,8 +168,13 @@ P1.006 — US-20 — Configurer OpenAPI et les conventions de contrat REST,"## C
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-001",,,Task
-P1.008 — US-01 — Créer la migration Flyway et le modèle JPA du site de parking,"## Contexte
+- Dépendances : DEV-001
+
+**Type** : Task
+
+## P1.008 — US-01 — Créer la migration Flyway et le modèle JPA du site de parking
+
+## Contexte
 - Référence backlog : US-01
 - Domaine : Référentiel
 
@@ -146,8 +195,13 @@ P1.008 — US-01 — Créer la migration Flyway et le modèle JPA du site de par
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-002, DEV-005",,,Task
-P1.009 — US-01 — Implémenter le cas d’usage de création et de désactivation d’un site,"## Contexte
+- Dépendances : DEV-002, DEV-005
+
+**Type** : Task
+
+## P1.009 — US-01 — Implémenter le cas d’usage de création et de désactivation d’un site
+
+## Contexte
 - Référence backlog : US-01
 - Domaine : Référentiel
 
@@ -164,8 +218,13 @@ P1.009 — US-01 — Implémenter le cas d’usage de création et de désactiva
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-003, DEV-008, DEV-006",,,Task
-P1.010 — US-02 — Créer le modèle de données des zones et des capacités,"## Contexte
+- Dépendances : DEV-003, DEV-008, DEV-006
+
+**Type** : Task
+
+## P1.010 — US-02 — Créer le modèle de données des zones et des capacités
+
+## Contexte
 - Référence backlog : US-02
 - Domaine : Référentiel
 
@@ -186,8 +245,13 @@ P1.010 — US-02 — Créer le modèle de données des zones et des capacités,"
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-008",,,Task
-P1.011 — US-02 — Implémenter la gestion des zones et des capacités d’un site,"## Contexte
+- Dépendances : DEV-008
+
+**Type** : Task
+
+## P1.011 — US-02 — Implémenter la gestion des zones et des capacités d’un site
+
+## Contexte
 - Référence backlog : US-02
 - Domaine : Référentiel
 
@@ -204,8 +268,13 @@ P1.011 — US-02 — Implémenter la gestion des zones et des capacités d’un 
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-010, DEV-009",,,Task
-P1.012 — US-03 — Créer le modèle de données des horaires d’ouverture et exceptions,"## Contexte
+- Dépendances : DEV-010, DEV-009
+
+**Type** : Task
+
+## P1.012 — US-03 — Créer le modèle de données des horaires d’ouverture et exceptions
+
+## Contexte
 - Référence backlog : US-03
 - Domaine : Référentiel
 
@@ -226,8 +295,13 @@ P1.012 — US-03 — Créer le modèle de données des horaires d’ouverture et
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-008",,,Task
-P1.013 — US-03 — Implémenter le moteur de calcul des ouvertures et fermetures,"## Contexte
+- Dépendances : DEV-008
+
+**Type** : Task
+
+## P1.013 — US-03 — Implémenter le moteur de calcul des ouvertures et fermetures
+
+## Contexte
 - Référence backlog : US-03
 - Domaine : Référentiel
 
@@ -244,8 +318,13 @@ P1.013 — US-03 — Implémenter le moteur de calcul des ouvertures et fermetur
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-012",,,Task
-P1.014 — US-04 — Créer le modèle de données des grilles tarifaires et de leur versionnement,"## Contexte
+- Dépendances : DEV-012
+
+**Type** : Task
+
+## P1.014 — US-04 — Créer le modèle de données des grilles tarifaires et de leur versionnement
+
+## Contexte
 - Référence backlog : US-04
 - Domaine : Tarification
 
@@ -262,8 +341,13 @@ P1.014 — US-04 — Créer le modèle de données des grilles tarifaires et de 
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-008, DEV-016",,,Task
-P1.015 — US-04 — Implémenter le moteur de sélection du tarif applicable,"## Contexte
+- Dépendances : DEV-008, DEV-016
+
+**Type** : Task
+
+## P1.015 — US-04 — Implémenter le moteur de sélection du tarif applicable
+
+## Contexte
 - Référence backlog : US-04
 - Domaine : Tarification
 
@@ -280,8 +364,13 @@ P1.015 — US-04 — Implémenter le moteur de sélection du tarif applicable,"#
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-014, DEV-013",,,Task
-P1.016 — US-05 — Créer le modèle de données des abonnés,"## Contexte
+- Dépendances : DEV-014, DEV-013
+
+**Type** : Task
+
+## P1.016 — US-05 — Créer le modèle de données des abonnés
+
+## Contexte
 - Référence backlog : US-05
 - Domaine : Abonnés
 
@@ -298,8 +387,13 @@ P1.016 — US-05 — Créer le modèle de données des abonnés,"## Contexte
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-002, DEV-005",,,Task
-P1.017 — US-05 — Implémenter la création et la mise à jour d’une fiche abonné,"## Contexte
+- Dépendances : DEV-002, DEV-005
+
+**Type** : Task
+
+## P1.017 — US-05 — Implémenter la création et la mise à jour d’une fiche abonné
+
+## Contexte
 - Référence backlog : US-05
 - Domaine : Abonnés
 
@@ -316,8 +410,13 @@ P1.017 — US-05 — Implémenter la création et la mise à jour d’une fiche 
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-016, DEV-003",,,Task
-P1.018 — US-06 — Créer le modèle de données des plans d’abonnement et contrats,"## Contexte
+- Dépendances : DEV-016, DEV-003
+
+**Type** : Task
+
+## P1.018 — US-06 — Créer le modèle de données des plans d’abonnement et contrats
+
+## Contexte
 - Référence backlog : US-06
 - Domaine : Abonnements
 
@@ -334,8 +433,13 @@ P1.018 — US-06 — Créer le modèle de données des plans d’abonnement et c
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-016, DEV-008",,,Task
-P1.019 — US-06 — Implémenter le cas d’usage de souscription d’un abonnement,"## Contexte
+- Dépendances : DEV-016, DEV-008
+
+**Type** : Task
+
+## P1.019 — US-06 — Implémenter le cas d’usage de souscription d’un abonnement
+
+## Contexte
 - Référence backlog : US-06
 - Domaine : Abonnements
 
@@ -352,44 +456,13 @@ P1.019 — US-06 — Implémenter le cas d’usage de souscription d’un abonne
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-018, DEV-015",,,Task
-P2.020 — US-07 — Créer le service de préparation au renouvellement des abonnements,"## Contexte
-- Référence backlog : US-07
-- Domaine : Abonnements
+- Dépendances : DEV-018, DEV-015
 
-## Travail attendu
-- identifier les contrats arrivant à échéance
-- déterminer le tarif et la nouvelle période de validité
-- préparer les événements de renouvellement pour traitement unitaire ou batch
+**Type** : Task
 
-## Terminé quand
-- la liste des contrats renouvelables est correcte pour une date donnée
-- les contrats non renouvelables sont explicitement exclus
-- des tests couvrent les fins de mois et changements de période
+## P1.022 — US-08 — Créer le modèle des transitions de statut et de l’historique d’abonnement
 
-## Priorisation
-- Priorité : P2
-- Charge indicative : 0,5 j
-- Dépendances : DEV-018, DEV-015",,,Task
-P2.021 — US-07 — Implémenter le cas d’usage de renouvellement manuel ou automatique,"## Contexte
-- Référence backlog : US-07
-- Domaine : Abonnements
-
-## Travail attendu
-- créer le nouveau terme de contrat ou mettre à jour le contrat selon la stratégie retenue
-- empêcher le double renouvellement sur une même période
-- journaliser le résultat et les motifs de rejet
-
-## Terminé quand
-- un contrat éligible est renouvelé une seule fois par période
-- un contrat inéligible ne peut pas être renouvelé
-- des tests d’intégration couvrent le renouvellement réussi et les doublons
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-020, DEV-005",,,Task
-P1.022 — US-08 — Créer le modèle des transitions de statut et de l’historique d’abonnement,"## Contexte
+## Contexte
 - Référence backlog : US-08
 - Domaine : Abonnements
 
@@ -406,8 +479,13 @@ P1.022 — US-08 — Créer le modèle des transitions de statut et de l’histo
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-018, DEV-005",,,Task
-"P1.023 — US-08 — Implémenter les cas d’usage suspendre, résilier et réactiver un abonnement","## Contexte
+- Dépendances : DEV-018, DEV-005
+
+**Type** : Task
+
+## P1.023 — US-08 — Implémenter les cas d’usage suspendre, résilier et réactiver un abonnement
+
+## Contexte
 - Référence backlog : US-08
 - Domaine : Abonnements
 
@@ -424,8 +502,13 @@ P1.022 — US-08 — Créer le modèle des transitions de statut et de l’histo
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-022, DEV-003",,,Task
-P1.024 — US-09 — Implémenter le service de consultation de disponibilité,"## Contexte
+- Dépendances : DEV-022, DEV-003
+
+**Type** : Task
+
+## P1.024 — US-09 — Implémenter le service de consultation de disponibilité
+
+## Contexte
 - Référence backlog : US-09
 - Domaine : Réservations
 
@@ -442,8 +525,13 @@ P1.024 — US-09 — Implémenter le service de consultation de disponibilité,"
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-011, DEV-013, DEV-023",,,Task
-P1.025 — US-09 — Exposer l’API REST de consultation des disponibilités,"## Contexte
+- Dépendances : DEV-011, DEV-013, DEV-023
+
+**Type** : Task
+
+## P1.025 — US-09 — Exposer l’API REST de consultation des disponibilités
+
+## Contexte
 - Référence backlog : US-09
 - Domaine : Réservations
 
@@ -460,8 +548,13 @@ P1.025 — US-09 — Exposer l’API REST de consultation des disponibilités,"#
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-024, DEV-006",,,Task
-P1.026 — US-10 — Créer le modèle de données des réservations et de leurs statuts,"## Contexte
+- Dépendances : DEV-024, DEV-006
+
+**Type** : Task
+
+## P1.026 — US-10 — Créer le modèle de données des réservations et de leurs statuts
+
+## Contexte
 - Référence backlog : US-10
 - Domaine : Réservations
 
@@ -478,8 +571,13 @@ P1.026 — US-10 — Créer le modèle de données des réservations et de leurs
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-010, DEV-016",,,Task
-P1.027 — US-10 — Implémenter le cas d’usage de création de réservation,"## Contexte
+- Dépendances : DEV-010, DEV-016
+
+**Type** : Task
+
+## P1.027 — US-10 — Implémenter le cas d’usage de création de réservation
+
+## Contexte
 - Référence backlog : US-10
 - Domaine : Réservations
 
@@ -496,44 +594,13 @@ P1.027 — US-10 — Implémenter le cas d’usage de création de réservation,
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-024, DEV-026",,,Task
-P2.028 — US-11 — Implémenter le cas d’usage de modification d’une réservation,"## Contexte
-- Référence backlog : US-11
-- Domaine : Réservations
+- Dépendances : DEV-024, DEV-026
 
-## Travail attendu
-- autoriser la modification des attributs permis par la politique métier
-- rejouer le contrôle de disponibilité sur le nouveau créneau
-- historiser la version précédente de la réservation
+**Type** : Task
 
-## Terminé quand
-- une modification valide met à jour la réservation sans perdre la trace antérieure
-- une modification impossible est rejetée explicitement
-- les tests couvrent la réallocation vers un créneau saturé
+## P1.030 — US-12 — Créer le modèle de calcul des montants facturables
 
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-027",,,Task
-P2.029 — US-11 — Implémenter l’annulation et l’historique des réservations,"## Contexte
-- Référence backlog : US-11
-- Domaine : Réservations
-
-## Travail attendu
-- définir la politique d’annulation et les statuts associés
-- libérer la capacité lorsque l’annulation devient effective
-- exposer les endpoints REST de modification et d’annulation
-
-## Terminé quand
-- une annulation valide change le statut et restaure la capacité disponible
-- l’historique des changements est consultable techniquement
-- les tests couvrent le refus d’annulation hors politique autorisée
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 0,5 j
-- Dépendances : DEV-026, DEV-027",,,Task
-P1.030 — US-12 — Créer le modèle de calcul des montants facturables,"## Contexte
+## Contexte
 - Référence backlog : US-12
 - Domaine : Finance
 
@@ -550,8 +617,13 @@ P1.030 — US-12 — Créer le modèle de calcul des montants facturables,"## Co
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-014, DEV-018, DEV-026",,,Task
-P1.031 — US-12 — Implémenter le service de calcul des montants facturables,"## Contexte
+- Dépendances : DEV-014, DEV-018, DEV-026
+
+**Type** : Task
+
+## P1.031 — US-12 — Implémenter le service de calcul des montants facturables
+
+## Contexte
 - Référence backlog : US-12
 - Domaine : Finance
 
@@ -568,8 +640,13 @@ P1.031 — US-12 — Implémenter le service de calcul des montants facturables,
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-030, DEV-015",,,Task
-P1.032 — US-13 — Créer le modèle de données des factures et lignes de facturation,"## Contexte
+- Dépendances : DEV-030, DEV-015
+
+**Type** : Task
+
+## P1.032 — US-13 — Créer le modèle de données des factures et lignes de facturation
+
+## Contexte
 - Référence backlog : US-13
 - Domaine : Finance
 
@@ -586,8 +663,13 @@ P1.032 — US-13 — Créer le modèle de données des factures et lignes de fac
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 0,5 j
-- Dépendances : DEV-030",,,Task
-P1.033 — US-13 — Implémenter le cas d’usage d’émission d’une facture,"## Contexte
+- Dépendances : DEV-030
+
+**Type** : Task
+
+## P1.033 — US-13 — Implémenter le cas d’usage d’émission d’une facture
+
+## Contexte
 - Référence backlog : US-13
 - Domaine : Finance
 
@@ -604,8 +686,220 @@ P1.033 — US-13 — Implémenter le cas d’usage d’émission d’une facture
 ## Priorisation
 - Priorité : P1
 - Charge indicative : 1 j
-- Dépendances : DEV-031, DEV-032",,,Task
-P2.034 — US-14 — Créer le modèle de données des paiements et statuts financiers,"## Contexte
+- Dépendances : DEV-031, DEV-032
+
+**Type** : Task
+
+## P1.047 — US-22 — Définir les contrats REST des domaines référentiel, abonnements, réservations et finance
+
+## Contexte
+- Référence backlog : US-22
+- Domaine : API REST
+
+## Travail attendu
+- formaliser les ressources, payloads et codes de retour des principaux cas d’usage
+- définir les DTO d’entrée et de sortie sans exposer les clés techniques internes
+- aligner les noms, conventions et routes sur le standard du projet
+
+## Terminé quand
+- les contrats des principaux endpoints sont stabilisés
+- les identifiants publics sont utilisés dans les réponses externes
+- la documentation OpenAPI couvre les ressources principales
+
+## Priorisation
+- Priorité : P1
+- Charge indicative : 1 j
+- Dépendances : DEV-006, DEV-009, DEV-017, DEV-027, DEV-033
+
+**Type** : Task
+
+## P1.048 — US-22 — Implémenter le versionnement, la pagination et le filtrage standard des APIs
+
+## Contexte
+- Référence backlog : US-22
+- Domaine : API REST
+
+## Travail attendu
+- mettre en place la stratégie de versionnement d’URL ou d’en-tête retenue
+- ajouter la pagination et le tri sur les listes métier pertinentes
+- normaliser les filtres communs par site, période et statut
+
+## Terminé quand
+- les endpoints de liste paginent de manière cohérente
+- la version d’API est visible et stable
+- les tests couvrent le tri, la pagination et les filtres nominaux
+
+## Priorisation
+- Priorité : P1
+- Charge indicative : 0,5 j
+- Dépendances : DEV-047, DEV-003
+
+**Type** : Task
+
+## P1.049 — US-22 — Sécuriser les endpoints REST par rôle et par périmètre fonctionnel
+
+## Contexte
+- Référence backlog : US-22
+- Domaine : Sécurité
+
+## Travail attendu
+- appliquer les autorisations fines sur les opérations de lecture et d’écriture
+- restreindre les endpoints d’administration technique et de finance
+- vérifier la cohérence des droits entre contrôleurs et services
+
+## Terminé quand
+- un utilisateur non autorisé ne peut pas invoquer une opération protégée
+- les rôles métier correspondent aux usages attendus
+- les tests automatisés couvrent les accès autorisés et refusés
+
+## Priorisation
+- Priorité : P1
+- Charge indicative : 1 j
+- Dépendances : DEV-004, DEV-047
+
+**Type** : Task
+
+## P1.050 — US-23 — Créer le modèle RBAC des rôles, permissions et affectations
+
+## Contexte
+- Référence backlog : US-23
+- Domaine : Sécurité
+
+## Travail attendu
+- créer les tables et entités nécessaires à la gestion des rôles et permissions
+- prévoir l’affectation d’un utilisateur à un ou plusieurs rôles
+- exposer les services de lecture nécessaires à la couche sécurité
+
+## Terminé quand
+- les rôles applicatifs peuvent être persistés et lus
+- les permissions couvrent les domaines sensibles
+- le modèle supporte l’évolution des rôles sans refonte majeure
+
+## Priorisation
+- Priorité : P1
+- Charge indicative : 0,5 j
+- Dépendances : DEV-004
+
+**Type** : Task
+
+## P1.052 — US-22 — Exécuter la recette technique de bout en bout et clôturer la démonstration
+
+## Contexte
+- Référence backlog : US-22
+- Domaine : Qualité
+
+## Travail attendu
+- assembler un scénario de démonstration couvrant création de site, abonnement, réservation, facturation, reporting et intégration
+- vérifier que chaque endpoint, règle métier critique et journalisation attendue fonctionne sur la base de démonstration
+- corriger les écarts bloquants avant clôture du lot
+
+## Terminé quand
+- le scénario nominal complet s’exécute sans erreur bloquante
+- les tests automatisés passent sur la branche d’intégration
+- la checklist de démonstration et les jeux de données sont versionnés
+
+## Priorisation
+- Priorité : P1
+- Charge indicative : 1 j
+- Dépendances : DEV-009, DEV-017, DEV-027, DEV-033, DEV-039, DEV-044, DEV-049, DEV-051
+
+**Type** : Task
+
+## P2.020 — US-07 — Créer le service de préparation au renouvellement des abonnements
+
+## Contexte
+- Référence backlog : US-07
+- Domaine : Abonnements
+
+## Travail attendu
+- identifier les contrats arrivant à échéance
+- déterminer le tarif et la nouvelle période de validité
+- préparer les événements de renouvellement pour traitement unitaire ou batch
+
+## Terminé quand
+- la liste des contrats renouvelables est correcte pour une date donnée
+- les contrats non renouvelables sont explicitement exclus
+- des tests couvrent les fins de mois et changements de période
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-018, DEV-015
+
+**Type** : Task
+
+## P2.021 — US-07 — Implémenter le cas d’usage de renouvellement manuel ou automatique
+
+## Contexte
+- Référence backlog : US-07
+- Domaine : Abonnements
+
+## Travail attendu
+- créer le nouveau terme de contrat ou mettre à jour le contrat selon la stratégie retenue
+- empêcher le double renouvellement sur une même période
+- journaliser le résultat et les motifs de rejet
+
+## Terminé quand
+- un contrat éligible est renouvelé une seule fois par période
+- un contrat inéligible ne peut pas être renouvelé
+- des tests d’intégration couvrent le renouvellement réussi et les doublons
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-020, DEV-005
+
+**Type** : Task
+
+## P2.028 — US-11 — Implémenter le cas d’usage de modification d’une réservation
+
+## Contexte
+- Référence backlog : US-11
+- Domaine : Réservations
+
+## Travail attendu
+- autoriser la modification des attributs permis par la politique métier
+- rejouer le contrôle de disponibilité sur le nouveau créneau
+- historiser la version précédente de la réservation
+
+## Terminé quand
+- une modification valide met à jour la réservation sans perdre la trace antérieure
+- une modification impossible est rejetée explicitement
+- les tests couvrent la réallocation vers un créneau saturé
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-027
+
+**Type** : Task
+
+## P2.029 — US-11 — Implémenter l’annulation et l’historique des réservations
+
+## Contexte
+- Référence backlog : US-11
+- Domaine : Réservations
+
+## Travail attendu
+- définir la politique d’annulation et les statuts associés
+- libérer la capacité lorsque l’annulation devient effective
+- exposer les endpoints REST de modification et d’annulation
+
+## Terminé quand
+- une annulation valide change le statut et restaure la capacité disponible
+- l’historique des changements est consultable techniquement
+- les tests couvrent le refus d’annulation hors politique autorisée
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-026, DEV-027
+
+**Type** : Task
+
+## P2.034 — US-14 — Créer le modèle de données des paiements et statuts financiers
+
+## Contexte
 - Référence backlog : US-14
 - Domaine : Finance
 
@@ -622,8 +916,13 @@ P2.034 — US-14 — Créer le modèle de données des paiements et statuts fina
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 0,5 j
-- Dépendances : DEV-032",,,Task
-P2.035 — US-14 — Implémenter les transitions de statuts financiers et leur audit,"## Contexte
+- Dépendances : DEV-032
+
+**Type** : Task
+
+## P2.035 — US-14 — Implémenter les transitions de statuts financiers et leur audit
+
+## Contexte
 - Référence backlog : US-14
 - Domaine : Finance
 
@@ -640,8 +939,13 @@ P2.035 — US-14 — Implémenter les transitions de statuts financiers et leur 
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 1 j
-- Dépendances : DEV-034, DEV-005",,,Task
-P2.036 — US-15 — Implémenter l’export comptable des données financières,"## Contexte
+- Dépendances : DEV-034, DEV-005
+
+**Type** : Task
+
+## P2.036 — US-15 — Implémenter l’export comptable des données financières
+
+## Contexte
 - Référence backlog : US-15
 - Domaine : Finance
 
@@ -658,8 +962,13 @@ P2.036 — US-15 — Implémenter l’export comptable des données financières
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 1 j
-- Dépendances : DEV-033, DEV-035",,,Task
-P2.037 — US-15 — Implémenter l’export de la piste d’audit,"## Contexte
+- Dépendances : DEV-033, DEV-035
+
+**Type** : Task
+
+## P2.037 — US-15 — Implémenter l’export de la piste d’audit
+
+## Contexte
 - Référence backlog : US-15
 - Domaine : Audit
 
@@ -676,8 +985,13 @@ P2.037 — US-15 — Implémenter l’export de la piste d’audit,"## Contexte
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 0,5 j
-- Dépendances : DEV-005, DEV-035",,,Task
-P2.038 — US-16 — Créer les requêtes et vues de pilotage pour abonnés et occupation,"## Contexte
+- Dépendances : DEV-005, DEV-035
+
+**Type** : Task
+
+## P2.038 — US-16 — Créer les requêtes et vues de pilotage pour abonnés et occupation
+
+## Contexte
 - Référence backlog : US-16
 - Domaine : Reporting
 
@@ -694,8 +1008,13 @@ P2.038 — US-16 — Créer les requêtes et vues de pilotage pour abonnés et o
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 1 j
-- Dépendances : DEV-021, DEV-029, DEV-033",,,Task
-P2.039 — US-16 — Exposer l’API REST de consultation des indicateurs,"## Contexte
+- Dépendances : DEV-021, DEV-029, DEV-033
+
+**Type** : Task
+
+## P2.039 — US-16 — Exposer l’API REST de consultation des indicateurs
+
+## Contexte
 - Référence backlog : US-16
 - Domaine : Reporting
 
@@ -712,8 +1031,253 @@ P2.039 — US-16 — Exposer l’API REST de consultation des indicateurs,"## Co
 ## Priorisation
 - Priorité : P2
 - Charge indicative : 0,5 j
-- Dépendances : DEV-038, DEV-006",,,Task
-P3.040 — US-17 — Implémenter la génération d’états statistiques exportables,"## Contexte
+- Dépendances : DEV-038, DEV-006
+
+**Type** : Task
+
+## P2.042 — US-20 — Définir le contrat d’intégration partenaire et les mappings SOAP
+
+## Contexte
+- Référence backlog : US-20
+- Domaine : Intégration partenaires
+
+## Travail attendu
+- importer ou simuler le WSDL partenaire
+- générer les artefacts clients nécessaires
+- définir les mappings entre le modèle métier interne et les messages échangés
+
+## Terminé quand
+- les messages SOAP attendus sont sérialisables et désérialisables
+- les mappings couvrent les champs obligatoires et les erreurs
+- la documentation de mapping est stockée dans le projet
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-001
+
+**Type** : Task
+
+## P2.043 — US-20 — Implémenter le client SOAP sécurisé avec gestion des erreurs
+
+## Contexte
+- Référence backlog : US-20
+- Domaine : Intégration partenaires
+
+## Travail attendu
+- configurer le client SOAP avec timeouts, authentification et journalisation
+- gérer les erreurs techniques, rejets fonctionnels et indisponibilités partenaire
+- normaliser le résultat du flux pour le domaine métier
+
+## Terminé quand
+- un appel SOAP nominal fonctionne sur un stub ou mock
+- les timeouts et fautes SOAP sont transformés en erreurs gérées
+- les logs permettent de tracer la requête et la réponse sans exposer de secret
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-042, DEV-004, DEV-007
+
+**Type** : Task
+
+## P2.044 — US-20 — Orchestrer les flux partenaires et leur journalisation métier
+
+## Contexte
+- Référence backlog : US-20
+- Domaine : Intégration partenaires
+
+## Travail attendu
+- implémenter le service applicatif qui déclenche l’appel SOAP au bon moment
+- persister un journal d’échange avec statut, date, corrélation et charge utile utile
+- retourner un statut métier exploitable par l’application
+
+## Terminé quand
+- chaque flux sortant ou entrant laisse une trace consultable
+- un flux réussi et un flux en erreur sont distingués clairement
+- des tests d’intégration couvrent le chemin nominal et l’erreur partenaire
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-043, DEV-005
+
+**Type** : Task
+
+## P2.045 — US-21 — Implémenter le cas d’usage de rejeu contrôlé d’un flux en erreur
+
+## Contexte
+- Référence backlog : US-21
+- Domaine : Intégration partenaires
+
+## Travail attendu
+- autoriser le rejeu uniquement pour les statuts et profils habilités
+- reconstruire le message à partir du journal d’échange
+- enregistrer le résultat du rejeu sans écraser l’historique initial
+
+## Terminé quand
+- un flux en erreur peut être rejoué de façon sécurisée
+- un flux non rejouable est explicitement refusé
+- l’historique distingue l’appel initial et le rejeu
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-044, DEV-050
+
+**Type** : Task
+
+## P2.046 — US-21 — Exposer l’API d’administration technique des flux et rejouages
+
+## Contexte
+- Référence backlog : US-21
+- Domaine : Intégration partenaires
+
+## Travail attendu
+- créer les endpoints REST de consultation des flux et de déclenchement du rejeu
+- filtrer par partenaire, statut et période
+- documenter l’API et protéger les endpoints par rôle
+
+## Terminé quand
+- les flux peuvent être recherchés par critères techniques
+- le rejeu n’est possible que pour un rôle habilité
+- les tests d’intégration couvrent la sécurité et le chemin de rejeu
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-045, DEV-006
+
+**Type** : Task
+
+## P2.051 — US-23 — Exposer l’API de consultation du journal d’audit
+
+## Contexte
+- Référence backlog : US-23
+- Domaine : Audit
+
+## Travail attendu
+- définir l’endpoint de consultation des traces d’audit avec filtres par période, acteur et type d’événement
+- retourner un modèle de réponse stable à destination de l’exploitation
+- protéger cet endpoint par rôle d’administration ou de conformité
+
+## Terminé quand
+- les événements d’audit peuvent être recherchés par critères
+- les données renvoyées sont suffisantes pour investiguer un incident
+- les tests couvrent les droits d’accès et la pagination
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-005, DEV-050
+
+**Type** : Task
+
+## P2.053 — US-18 — Créer le modèle de données des incidents d’équipement et du suivi prestataire
+
+## Contexte
+- Référence backlog : US-18
+- Domaine : Exploitation opérationnelle et maintenance
+
+## Travail attendu
+- créer le modèle de données des incidents d’équipement avec identifiant unique, statut initial, criticité, déclarant et horodatage
+- prévoir le rattachement minimal au site, à l’équipement concerné et au prestataire cible sans limiter le modèle à AAM
+- stocker les informations de transmission et l’identifiant de suivi partenaire lorsqu’ils existent
+
+## Règles de gestion à couvrir
+- une déclaration d’incident doit être rattachée à un site, un équipement, un type d’incident, un niveau de criticité et un déclarant
+- le modèle ne doit pas être limité à un seul prestataire de maintenance
+- toute déclaration doit rester traçable, même en cas d’échec de transmission initiale
+
+## Terminé quand
+- un incident peut être persisté avec un identifiant unique et un statut initial explicite
+- le schéma permet de conserver le lien entre incident interne, prestataire ciblé et identifiant partenaire éventuel
+- des tests couvrent la persistance nominale et les contraintes obligatoires
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-009, DEV-042
+
+**Type** : Task
+
+## P2.054 — US-18 — Implémenter la déclaration d’incident et sa transmission au prestataire de maintenance
+
+## Contexte
+- Référence backlog : US-18
+- Domaine : Exploitation opérationnelle et maintenance
+
+## Travail attendu
+- implémenter le cas d’usage de déclaration d’incident avec validations des champs obligatoires et détection de doublon ouvert sur un même équipement
+- appliquer la règle d’affectation du prestataire cible en gardant AAM comme premier prestataire de référence sans enfermer le modèle
+- exposer l’API REST de création d’incident et déclencher l’appel au port partenaire de maintenance
+
+## Terminé quand
+- un incident valide est créé avec un identifiant unique, un statut initial et une trace de transmission
+- une tentative de déclaration incohérente ou en doublon est refusée avec une erreur exploitable
+- les tests couvrent la création nominale, le refus métier et le cas d’échec de transmission initiale
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 1 j
+- Dépendances : DEV-053, DEV-043, DEV-044, DEV-006
+
+**Type** : Task
+
+## P2.055 — US-19 — Implémenter la mise à jour du statut d’un incident depuis un prestataire
+
+## Contexte
+- Référence backlog : US-19
+- Domaine : Exploitation opérationnelle et maintenance
+
+## Travail attendu
+- intégrer le retour de statut partenaire pour mettre à jour le suivi d’un incident déclaré
+- historiser les changements d’état, l’horodatage et les informations utiles de résolution ou de rejet
+- conserver le lien entre l’identifiant interne d’incident et l’identifiant éventuel du prestataire
+
+## Règles de gestion à couvrir
+- le suivi doit distinguer au minimum déclaration, prise en compte, intervention en cours, résolu et rejeté ou impossible
+- la consultation du suivi doit rester indépendante du prestataire effectivement sélectionné
+- aucune absence d’information de suivi ne doit produire une erreur trompeuse pour l’agent
+
+## Terminé quand
+- une évolution d’état partenaire met à jour le suivi de l’incident sans perdre l’historique
+- un incident sans retour partenaire reste consultable avec un état explicite
+- des tests couvrent le mapping des statuts nominaux et des rejets
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-054, DEV-043, DEV-044
+
+**Type** : Task
+
+## P2.056 — US-19 — Exposer l’API REST de consultation du suivi d’incident de maintenance
+
+## Contexte
+- Référence backlog : US-19
+- Domaine : Exploitation opérationnelle et maintenance
+
+## Travail attendu
+- créer l’endpoint REST de consultation du dossier d’incident et de son statut de traitement
+- retourner un modèle de réponse stable incluant le statut courant, l’identifiant partenaire éventuel et l’historique minimal utile
+- protéger l’accès à la consultation selon les rôles d’exploitation autorisés
+
+## Terminé quand
+- un agent habilité peut consulter le statut courant d’un incident et ses principales mises à jour
+- un incident sans information de suivi renvoie un état explicite et non une erreur trompeuse
+- les tests couvrent le chemin nominal, le non trouvé et les droits d’accès
+
+## Priorisation
+- Priorité : P2
+- Charge indicative : 0,5 j
+- Dépendances : DEV-055, DEV-006, DEV-049
+
+**Type** : Task
+
+## P3.040 — US-17 — Implémenter la génération d’états statistiques exportables
+
+## Contexte
 - Référence backlog : US-17
 - Domaine : Reporting
 
@@ -730,8 +1294,13 @@ P3.040 — US-17 — Implémenter la génération d’états statistiques export
 ## Priorisation
 - Priorité : P3
 - Charge indicative : 0,5 j
-- Dépendances : DEV-038",,,Task
-P3.041 — US-17 — Mettre en place le batch et l’archivage des exports statistiques,"## Contexte
+- Dépendances : DEV-038
+
+**Type** : Task
+
+## P3.041 — US-17 — Mettre en place le batch et l’archivage des exports statistiques
+
+## Contexte
 - Référence backlog : US-17
 - Domaine : Reporting
 
@@ -748,202 +1317,6 @@ P3.041 — US-17 — Mettre en place le batch et l’archivage des exports stati
 ## Priorisation
 - Priorité : P3
 - Charge indicative : 0,5 j
-- Dépendances : DEV-040, DEV-007",,,Task
-P2.042 — US-18 — Définir le contrat d’intégration partenaire et les mappings SOAP,"## Contexte
-- Référence backlog : US-18
-- Domaine : Intégration partenaires
+- Dépendances : DEV-040, DEV-007
 
-## Travail attendu
-- importer ou simuler le WSDL partenaire
-- générer les artefacts clients nécessaires
-- définir les mappings entre le modèle métier interne et les messages échangés
-
-## Terminé quand
-- les messages SOAP attendus sont sérialisables et désérialisables
-- les mappings couvrent les champs obligatoires et les erreurs
-- la documentation de mapping est stockée dans le projet
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-001",,,Task
-P2.043 — US-18 — Implémenter le client SOAP sécurisé avec gestion des erreurs,"## Contexte
-- Référence backlog : US-18
-- Domaine : Intégration partenaires
-
-## Travail attendu
-- configurer le client SOAP avec timeouts, authentification et journalisation
-- gérer les erreurs techniques, rejets fonctionnels et indisponibilités partenaire
-- normaliser le résultat du flux pour le domaine métier
-
-## Terminé quand
-- un appel SOAP nominal fonctionne sur un stub ou mock
-- les timeouts et fautes SOAP sont transformés en erreurs gérées
-- les logs permettent de tracer la requête et la réponse sans exposer de secret
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-042, DEV-004, DEV-007",,,Task
-P2.044 — US-18 — Orchestrer les flux partenaires et leur journalisation métier,"## Contexte
-- Référence backlog : US-18
-- Domaine : Intégration partenaires
-
-## Travail attendu
-- implémenter le service applicatif qui déclenche l’appel SOAP au bon moment
-- persister un journal d’échange avec statut, date, corrélation et charge utile utile
-- retourner un statut métier exploitable par l’application
-
-## Terminé quand
-- chaque flux sortant ou entrant laisse une trace consultable
-- un flux réussi et un flux en erreur sont distingués clairement
-- des tests d’intégration couvrent le chemin nominal et l’erreur partenaire
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-043, DEV-005",,,Task
-P2.045 — US-19 — Implémenter le cas d’usage de rejeu contrôlé d’un flux en erreur,"## Contexte
-- Référence backlog : US-19
-- Domaine : Intégration partenaires
-
-## Travail attendu
-- autoriser le rejeu uniquement pour les statuts et profils habilités
-- reconstruire le message à partir du journal d’échange
-- enregistrer le résultat du rejeu sans écraser l’historique initial
-
-## Terminé quand
-- un flux en erreur peut être rejoué de façon sécurisée
-- un flux non rejouable est explicitement refusé
-- l’historique distingue l’appel initial et le rejeu
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 1 j
-- Dépendances : DEV-044, DEV-050",,,Task
-P2.046 — US-19 — Exposer l’API d’administration technique des flux et rejouages,"## Contexte
-- Référence backlog : US-19
-- Domaine : Intégration partenaires
-
-## Travail attendu
-- créer les endpoints REST de consultation des flux et de déclenchement du rejeu
-- filtrer par partenaire, statut et période
-- documenter l’API et protéger les endpoints par rôle
-
-## Terminé quand
-- les flux peuvent être recherchés par critères techniques
-- le rejeu n’est possible que pour un rôle habilité
-- les tests d’intégration couvrent la sécurité et le chemin de rejeu
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 0,5 j
-- Dépendances : DEV-045, DEV-006",,,Task
-"P1.047 — US-20 — Définir les contrats REST des domaines référentiel, abonnements, réservations et finance","## Contexte
-- Référence backlog : US-20
-- Domaine : API REST
-
-## Travail attendu
-- formaliser les ressources, payloads et codes de retour des principaux cas d’usage
-- définir les DTO d’entrée et de sortie sans exposer les clés techniques internes
-- aligner les noms, conventions et routes sur le standard du projet
-
-## Terminé quand
-- les contrats des principaux endpoints sont stabilisés
-- les identifiants publics sont utilisés dans les réponses externes
-- la documentation OpenAPI couvre les ressources principales
-
-## Priorisation
-- Priorité : P1
-- Charge indicative : 1 j
-- Dépendances : DEV-006, DEV-009, DEV-017, DEV-027, DEV-033",,,Task
-"P1.048 — US-20 — Implémenter le versionnement, la pagination et le filtrage standard des APIs","## Contexte
-- Référence backlog : US-20
-- Domaine : API REST
-
-## Travail attendu
-- mettre en place la stratégie de versionnement d’URL ou d’en-tête retenue
-- ajouter la pagination et le tri sur les listes métier pertinentes
-- normaliser les filtres communs par site, période et statut
-
-## Terminé quand
-- les endpoints de liste paginent de manière cohérente
-- la version d’API est visible et stable
-- les tests couvrent le tri, la pagination et les filtres nominaux
-
-## Priorisation
-- Priorité : P1
-- Charge indicative : 0,5 j
-- Dépendances : DEV-047, DEV-003",,,Task
-P1.049 — US-20 — Sécuriser les endpoints REST par rôle et par périmètre fonctionnel,"## Contexte
-- Référence backlog : US-20
-- Domaine : Sécurité
-
-## Travail attendu
-- appliquer les autorisations fines sur les opérations de lecture et d’écriture
-- restreindre les endpoints d’administration technique et de finance
-- vérifier la cohérence des droits entre contrôleurs et services
-
-## Terminé quand
-- un utilisateur non autorisé ne peut pas invoquer une opération protégée
-- les rôles métier correspondent aux usages attendus
-- les tests automatisés couvrent les accès autorisés et refusés
-
-## Priorisation
-- Priorité : P1
-- Charge indicative : 1 j
-- Dépendances : DEV-004, DEV-047",,,Task
-"P1.050 — US-21 — Créer le modèle RBAC des rôles, permissions et affectations","## Contexte
-- Référence backlog : US-21
-- Domaine : Sécurité
-
-## Travail attendu
-- créer les tables et entités nécessaires à la gestion des rôles et permissions
-- prévoir l’affectation d’un utilisateur à un ou plusieurs rôles
-- exposer les services de lecture nécessaires à la couche sécurité
-
-## Terminé quand
-- les rôles applicatifs peuvent être persistés et lus
-- les permissions couvrent les domaines sensibles
-- le modèle supporte l’évolution des rôles sans refonte majeure
-
-## Priorisation
-- Priorité : P1
-- Charge indicative : 0,5 j
-- Dépendances : DEV-004",,,Task
-P2.051 — US-21 — Exposer l’API de consultation du journal d’audit,"## Contexte
-- Référence backlog : US-21
-- Domaine : Audit
-
-## Travail attendu
-- définir l’endpoint de consultation des traces d’audit avec filtres par période, acteur et type d’événement
-- retourner un modèle de réponse stable à destination de l’exploitation
-- protéger cet endpoint par rôle d’administration ou de conformité
-
-## Terminé quand
-- les événements d’audit peuvent être recherchés par critères
-- les données renvoyées sont suffisantes pour investiguer un incident
-- les tests couvrent les droits d’accès et la pagination
-
-## Priorisation
-- Priorité : P2
-- Charge indicative : 0,5 j
-- Dépendances : DEV-005, DEV-050",,,Task
-P1.052 — US-20 — Exécuter la recette technique de bout en bout et clôturer la démonstration,"## Contexte
-- Référence backlog : US-20
-- Domaine : Qualité
-
-## Travail attendu
-- assembler un scénario de démonstration couvrant création de site, abonnement, réservation, facturation, reporting et intégration
-- vérifier que chaque endpoint, règle métier critique et journalisation attendue fonctionne sur la base de démonstration
-- corriger les écarts bloquants avant clôture du lot
-
-## Terminé quand
-- le scénario nominal complet s’exécute sans erreur bloquante
-- les tests automatisés passent sur la branche d’intégration
-- la checklist de démonstration et les jeux de données sont versionnés
-
-## Priorisation
-- Priorité : P1
-- Charge indicative : 1 j
-- Dépendances : DEV-009, DEV-017, DEV-027, DEV-033, DEV-039, DEV-044, DEV-049, DEV-051",,,Task
+**Type** : Task
