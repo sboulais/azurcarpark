@@ -56,24 +56,31 @@ CREATE TABLE parking_site
 -- V4__Create_maintenance_incident_table.sql — P2.053
 CREATE TABLE maintenance_incident
 (
-    id                  BIGINT       NOT NULL AUTO_INCREMENT,
-    public_id           CHAR(36)     NOT NULL,
-    parking_site_code   VARCHAR(50)  NOT NULL,
-    barrier_code        VARCHAR(100) NOT NULL,
-    incident_type       VARCHAR(50)  NOT NULL,
-    severity            VARCHAR(20)  NOT NULL,
-    status              VARCHAR(50)  NOT NULL DEFAULT 'DECLARED',
-    description         VARCHAR(500) NULL,
-    declared_by         VARCHAR(100) NOT NULL,
-    declared_at         TIMESTAMP    NOT NULL,
-    partner_code        VARCHAR(50)  NULL,
-    partner_request_id  VARCHAR(100) NULL,
-    transmission_status VARCHAR(30)  NOT NULL DEFAULT 'NONE',
-    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    created_by          VARCHAR(100) NOT NULL DEFAULT 'system',
-    updated_by          VARCHAR(100) NOT NULL DEFAULT 'system',
-    version             BIGINT       NOT NULL DEFAULT 0,
+    id                     BIGINT       NOT NULL AUTO_INCREMENT,
+    public_id              CHAR(36)     NOT NULL,
+    parking_site_public_id CHAR(36)     NOT NULL,
+    parking_site_code      VARCHAR(50)  NOT NULL,
+    equipment_code         VARCHAR(100) NOT NULL,
+    incident_type          VARCHAR(50)  NOT NULL,
+    severity               VARCHAR(20)  NOT NULL,
+    incident_status        VARCHAR(50)  NOT NULL DEFAULT 'DECLARED',
+    description            VARCHAR(500) NULL,
+    declared_by            VARCHAR(100) NOT NULL,
+    declared_at            TIMESTAMP    NOT NULL,
+    partner_code           VARCHAR(50)  NULL,
+    partner_sync_status    VARCHAR(30)  NOT NULL DEFAULT 'NOT_SENT',
+    partner_request_id     VARCHAR(100) NULL,
+    last_partner_sync_at   TIMESTAMP    NULL,
+    created_at             TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at             TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by             VARCHAR(100) NOT NULL DEFAULT 'system',
+    updated_by             VARCHAR(100) NOT NULL DEFAULT 'system',
+    version                BIGINT       NOT NULL DEFAULT 0,
     CONSTRAINT pk_maintenance_incident PRIMARY KEY (id),
     CONSTRAINT uk_maintenance_incident_public_id UNIQUE (public_id)
 );
+
+CREATE INDEX idx_mi_parking_site_public_id ON maintenance_incident (parking_site_public_id);
+CREATE INDEX idx_mi_equipment_code         ON maintenance_incident (equipment_code);
+CREATE INDEX idx_mi_incident_status        ON maintenance_incident (incident_status);
+

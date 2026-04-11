@@ -4,7 +4,7 @@ import com.azurcarpark.demo.integration.application.model.MaintenanceIncidentTyp
 import com.azurcarpark.demo.integration.application.model.MaintenanceSeverity;
 import com.azurcarpark.demo.integration.model.MaintenanceIncident;
 import com.azurcarpark.demo.integration.model.MaintenanceIncidentStatus;
-import com.azurcarpark.demo.integration.model.TransmissionStatus;
+import com.azurcarpark.demo.integration.model.PartnerSyncStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,14 +44,14 @@ class MaintenanceIncidentRepositoryTest {
     @Test
     @DisplayName("findByPublicId — retourne l'incident quand il existe")
     void findByPublicId_shouldReturnIncident_whenFound() {
-        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "BARRIER-A3");
+        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "EQUIP-A3");
         when(repository.findByPublicId("uuid-001")).thenReturn(Optional.of(incident));
 
         final Optional<MaintenanceIncident> result = repository.findByPublicId("uuid-001");
 
         assertThat(result).isPresent();
         assertThat(result.get().getParkingSiteCode()).isEqualTo("SITE-NI-01");
-        assertThat(result.get().getBarrierCode()).isEqualTo("BARRIER-A3");
+        assertThat(result.get().getEquipmentCode()).isEqualTo("EQUIP-A3");
     }
 
     @Test
@@ -65,105 +65,147 @@ class MaintenanceIncidentRepositoryTest {
     }
 
     // -------------------------------------------------------------------------
+    // existsByPublicId
+    // -------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("existsByPublicId — retourne true quand l'incident existe")
+    void existsByPublicId_shouldReturnTrue_whenExists() {
+        when(repository.existsByPublicId("uuid-001")).thenReturn(true);
+
+        assertThat(repository.existsByPublicId("uuid-001")).isTrue();
+    }
+
+    @Test
+    @DisplayName("existsByPublicId — retourne false quand l'incident est absent")
+    void existsByPublicId_shouldReturnFalse_whenAbsent() {
+        when(repository.existsByPublicId("uuid-inexistant")).thenReturn(false);
+
+        assertThat(repository.existsByPublicId("uuid-inexistant")).isFalse();
+    }
+
+    // -------------------------------------------------------------------------
     // save
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("save — retourne l'incident persisté avec statut DECLARED")
-    void save_shouldReturnPersistedIncident_withDeclaredStatus() {
-        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "BARRIER-A3");
+    @DisplayName("save — retourne l'incident persisté avec statut DECLARED et NOT_SENT")
+    void save_shouldReturnPersistedIncident_withInitialStatuses() {
+        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "EQUIP-A3");
         when(repository.save(incident)).thenReturn(incident);
 
         final MaintenanceIncident saved = repository.save(incident);
 
         assertThat(saved.getPublicId()).isEqualTo("uuid-001");
-        assertThat(saved.getStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
-        assertThat(saved.getTransmissionStatus()).isEqualTo(TransmissionStatus.NONE);
+        assertThat(saved.getIncidentStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
+        assertThat(saved.getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.NOT_SENT);
         verify(repository).save(incident);
     }
 
     // -------------------------------------------------------------------------
-    // findByParkingSiteCodeAndBarrierCodeAndStatusIn
+    // findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("findByParkingSiteCodeAndBarrierCodeAndStatusIn — retourne les incidents ouverts")
-    void findByParkingSiteCodeAndBarrierCodeAndStatusIn_shouldReturnOpenIncidents() {
-        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "BARRIER-A3");
+    @DisplayName("findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn — retourne les incidents ouverts")
+    void findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn_shouldReturnOpenIncidents() {
+        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "EQUIP-A3");
         final Set<MaintenanceIncidentStatus> openStatuses =
-                Set.of(MaintenanceIncidentStatus.DECLARED, MaintenanceIncidentStatus.TRANSMITTED);
+                Set.of(MaintenanceIncidentStatus.DECLARED, MaintenanceIncidentStatus.ACKNOWLEDGED);
 
-        when(repository.findByParkingSiteCodeAndBarrierCodeAndStatusIn(
-                "SITE-NI-01", "BARRIER-A3", openStatuses))
+        when(repository.findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn(
+                "SITE-NI-01", "EQUIP-A3", openStatuses))
                 .thenReturn(List.of(incident));
 
         final List<MaintenanceIncident> result =
-                repository.findByParkingSiteCodeAndBarrierCodeAndStatusIn(
-                        "SITE-NI-01", "BARRIER-A3", openStatuses);
+                repository.findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn(
+                        "SITE-NI-01", "EQUIP-A3", openStatuses);
 
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getPublicId()).isEqualTo("uuid-001");
     }
 
     @Test
-    @DisplayName("findByParkingSiteCodeAndBarrierCodeAndStatusIn — retourne liste vide si aucun incident ouvert")
-    void findByParkingSiteCodeAndBarrierCodeAndStatusIn_shouldReturnEmpty_whenNoOpenIncidents() {
+    @DisplayName("findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn — retourne liste vide si aucun incident ouvert")
+    void findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn_shouldReturnEmpty_whenNoOpenIncidents() {
         final Set<MaintenanceIncidentStatus> openStatuses =
-                Set.of(MaintenanceIncidentStatus.DECLARED, MaintenanceIncidentStatus.TRANSMITTED);
+                Set.of(MaintenanceIncidentStatus.DECLARED, MaintenanceIncidentStatus.ACKNOWLEDGED);
 
-        when(repository.findByParkingSiteCodeAndBarrierCodeAndStatusIn(
-                "SITE-NI-01", "BARRIER-B1", openStatuses))
+        when(repository.findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn(
+                "SITE-NI-01", "EQUIP-B1", openStatuses))
                 .thenReturn(List.of());
 
         final List<MaintenanceIncident> result =
-                repository.findByParkingSiteCodeAndBarrierCodeAndStatusIn(
-                        "SITE-NI-01", "BARRIER-B1", openStatuses);
+                repository.findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn(
+                        "SITE-NI-01", "EQUIP-B1", openStatuses);
 
         assertThat(result).isEmpty();
     }
 
     // -------------------------------------------------------------------------
-    // findByTransmissionStatus
+    // findByPartnerCodeAndPartnerRequestId
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("findByTransmissionStatus(FAILED) — retourne les incidents non transmis")
-    void findByTransmissionStatus_shouldReturnFailedIncidents() {
-        final MaintenanceIncident incident = buildIncident("uuid-002", "SITE-NI-02", "BARRIER-C1");
-        incident.setTransmissionStatus(TransmissionStatus.FAILED);
+    @DisplayName("findByPartnerCodeAndPartnerRequestId — retourne l'incident quand il existe")
+    void findByPartnerCodeAndPartnerRequestId_shouldReturnIncident_whenFound() {
+        final MaintenanceIncident incident = buildIncident("uuid-001", "SITE-NI-01", "EQUIP-A3");
+        incident.setPartnerCode("AAM");
+        incident.setPartnerRequestId("AAM-2026-04001");
 
-        when(repository.findByTransmissionStatus(TransmissionStatus.FAILED))
-                .thenReturn(List.of(incident));
+        when(repository.findByPartnerCodeAndPartnerRequestId("AAM", "AAM-2026-04001"))
+                .thenReturn(Optional.of(incident));
 
-        final List<MaintenanceIncident> result =
-                repository.findByTransmissionStatus(TransmissionStatus.FAILED);
+        final Optional<MaintenanceIncident> result =
+                repository.findByPartnerCodeAndPartnerRequestId("AAM", "AAM-2026-04001");
 
-        assertThat(result).hasSize(1);
-        assertThat(result.getFirst().getTransmissionStatus()).isEqualTo(TransmissionStatus.FAILED);
+        assertThat(result).isPresent();
+        assertThat(result.get().getPartnerCode()).isEqualTo("AAM");
+        assertThat(result.get().getPartnerRequestId()).isEqualTo("AAM-2026-04001");
     }
 
     @Test
-    @DisplayName("findByTransmissionStatus(NONE) — retourne les incidents jamais transmis")
-    void findByTransmissionStatus_shouldReturnNoneIncidents() {
-        final MaintenanceIncident incident = buildIncident("uuid-003", "SITE-NI-03", "BARRIER-D2");
+    @DisplayName("findByPartnerCodeAndPartnerRequestId — retourne Optional.empty si absent")
+    void findByPartnerCodeAndPartnerRequestId_shouldReturnEmpty_whenNotFound() {
+        when(repository.findByPartnerCodeAndPartnerRequestId("AAM", "AAM-INCONNU"))
+                .thenReturn(Optional.empty());
 
-        when(repository.findByTransmissionStatus(TransmissionStatus.NONE))
+        assertThat(repository.findByPartnerCodeAndPartnerRequestId("AAM", "AAM-INCONNU")).isEmpty();
+    }
+
+    // -------------------------------------------------------------------------
+    // findByPartnerSyncStatus
+    // -------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("findByPartnerSyncStatus(FAILED) — retourne les incidents non transmis")
+    void findByPartnerSyncStatus_shouldReturnFailedIncidents() {
+        final MaintenanceIncident incident = buildIncident("uuid-002", "SITE-NI-02", "EQUIP-C1");
+        incident.setPartnerSyncStatus(PartnerSyncStatus.FAILED);
+
+        when(repository.findByPartnerSyncStatus(PartnerSyncStatus.FAILED))
                 .thenReturn(List.of(incident));
 
         final List<MaintenanceIncident> result =
-                repository.findByTransmissionStatus(TransmissionStatus.NONE);
+                repository.findByPartnerSyncStatus(PartnerSyncStatus.FAILED);
 
         assertThat(result).hasSize(1);
-        assertThat(result.getFirst().getTransmissionStatus()).isEqualTo(TransmissionStatus.NONE);
+        assertThat(result.getFirst().getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.FAILED);
     }
 
     @Test
-    @DisplayName("findByTransmissionStatus(SENT) — retourne liste vide si aucun envoyé")
-    void findByTransmissionStatus_shouldReturnEmpty_whenNoSentIncidents() {
-        when(repository.findByTransmissionStatus(TransmissionStatus.SENT))
-                .thenReturn(List.of());
+    @DisplayName("findByPartnerSyncStatus(NOT_SENT) — retourne les incidents jamais transmis")
+    void findByPartnerSyncStatus_shouldReturnNotSentIncidents() {
+        final MaintenanceIncident incident = buildIncident("uuid-003", "SITE-NI-03", "EQUIP-D2");
 
-        assertThat(repository.findByTransmissionStatus(TransmissionStatus.SENT)).isEmpty();
+        when(repository.findByPartnerSyncStatus(PartnerSyncStatus.NOT_SENT))
+                .thenReturn(List.of(incident));
+
+        final List<MaintenanceIncident> result =
+                repository.findByPartnerSyncStatus(PartnerSyncStatus.NOT_SENT);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.NOT_SENT);
     }
 
     // -------------------------------------------------------------------------
@@ -173,11 +215,12 @@ class MaintenanceIncidentRepositoryTest {
     private static MaintenanceIncident buildIncident(
             final String publicId,
             final String parkingSiteCode,
-            final String barrierCode) {
+            final String equipmentCode) {
         return MaintenanceIncident.create(
                 publicId,
+                "site-uuid-" + publicId,
                 parkingSiteCode,
-                barrierCode,
+                equipmentCode,
                 MaintenanceIncidentType.BARRIER_STUCK_OPEN,
                 MaintenanceSeverity.HIGH,
                 null,

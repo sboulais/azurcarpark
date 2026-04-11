@@ -5,27 +5,25 @@ package com.azurcarpark.demo.integration.model;
  *
  * <p>Transitions autorisées :
  * <pre>
- *   DECLARED → TRANSMITTED → ACKNOWLEDGED → IN_PROGRESS → RESOLVED
- *                                                        ↘ CANCELLED
- *            ↘ CANCELLED
+ *   DECLARED → ACKNOWLEDGED → IN_PROGRESS → RESOLVED → CLOSED
+ *            ↘                           ↘ CANCELLED
+ *              CANCELLED
  * </pre>
+ *
+ * <p>Le statut de transmission vers le prestataire est suivi séparément par
+ * {@link PartnerSyncStatus} afin de distinguer le cycle de vie métier du cycle
+ * technique de synchronisation.
  *
  * <p>Le statut {@code DECLARED} est le seul attribué à la création.
  * Les transitions ultérieures sont pilotées par les cas d'usage de
- * P2.054 (transmission initiale) et P2.055 (mise à jour depuis le partenaire).
+ * P2.054 (déclaration et transmission) et P2.055 (mise à jour depuis le partenaire).
  */
 public enum MaintenanceIncidentStatus {
 
     /**
-     * Statut initial — incident déclaré en interne, pas encore transmis au prestataire.
+     * Statut initial — incident déclaré en interne, pas encore traité par le prestataire.
      */
     DECLARED,
-
-    /**
-     * Incident transmis au prestataire de maintenance (appel SOAP réussi).
-     * L'identifiant partenaire ({@code partnerRequestId}) est renseigné à ce stade.
-     */
-    TRANSMITTED,
 
     /**
      * Prestataire a accusé réception de la demande d'intervention.
@@ -43,8 +41,12 @@ public enum MaintenanceIncidentStatus {
     RESOLVED,
 
     /**
+     * Dossier d'incident fermé administrativement après résolution.
+     */
+    CLOSED,
+
+    /**
      * Incident annulé sans résolution (avant ou après transmission au prestataire).
      */
     CANCELLED
 }
-

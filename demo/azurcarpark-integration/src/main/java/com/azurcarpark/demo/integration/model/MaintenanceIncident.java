@@ -25,14 +25,19 @@ import java.time.Instant;
  *
  * <p>Conception :
  * <ul>
- *   <li>Le rattachement au site de parking se fait par {@code parkingSiteCode} (référence
- *       par valeur, pas de FK JPA — évite la dépendance croisée entre modules).</li>
- *   <li>Le rattachement à l'équipement se fait par {@code barrierCode}.</li>
+ *   <li>Le rattachement au site de parking se fait par {@code parkingSitePublicId} et
+ *       {@code parkingSiteCode} (références par valeur, pas de FK JPA — évite la
+ *       dépendance croisée entre modules).</li>
+ *   <li>Le rattachement à l'équipement se fait par {@code equipmentCode} (générique —
+ *       non limité aux barrières).</li>
  *   <li>Le modèle n'est pas limité à AAM : {@code partnerCode} identifie le prestataire
  *       cible de manière générique (ex. {@code "AAM"}, {@code "BRM"}).</li>
  *   <li>{@code partnerRequestId} est renseigné uniquement après une transmission réussie.</li>
+ *   <li>Le statut métier ({@link MaintenanceIncidentStatus}) et le statut de synchronisation
+ *       partenaire ({@link PartnerSyncStatus}) sont volontairement séparés pour éviter toute
+ *       ambiguïté entre le cycle de vie fonctionnel et l'état technique de transmission.</li>
  *   <li>Toute déclaration reste traçable même en cas d'échec de transmission :
- *       {@link TransmissionStatus#FAILED} matérialise l'échec sans supprimer l'incident.</li>
+ *       {@link PartnerSyncStatus#FAILED} matérialise l'échec sans supprimer l'incident.</li>
  * </ul>
  *
  * <p>Utiliser la factory method {@link #create} — le constructeur par défaut est réservé à JPA.
@@ -53,17 +58,25 @@ public class MaintenanceIncident extends AuditableEntity {
     private String publicId;
 
     /**
-     * Code du site de parking concerné (référence à {@code ParkingSite.code}).
+     * Identifiant public UUID du site de parking concerné (référence à {@code ParkingSite.publicId}).
      * Pas de FK JPA — le module integration ne dépend pas du module referentiel.
+     */
+    @Column(name = "parking_site_public_id", nullable = false, updatable = false, length = 36)
+    private String parkingSitePublicId;
+
+    /**
+     * Code métier du site de parking concerné (référence à {@code ParkingSite.code}).
+     * Conservé en complément de {@code parkingSitePublicId} pour la lisibilité des logs.
      */
     @Column(name = "parking_site_code", nullable = false, length = 50)
     private String parkingSiteCode;
 
     /**
-     * Code de l'équipement en panne (barrière, capteur, etc.).
+     * Code de l'équipement en panne (barrière, capteur, portique, etc.).
+     * Générique — non limité aux barrières AAM.
      */
-    @Column(name = "barrier_code", nullable = false, length = 100)
-    private String barrierCode;
+    @Column(name = "equipment_code", nullable = false, length = 100)
+    private String equipmentCode;
 
     /**
      * Type d'incident — réutilise l'enum interne déjà défini en P2.042.
@@ -84,8 +97,8 @@ public class MaintenanceIncident extends AuditableEntity {
      * Vaut {@link MaintenanceIncidentStatus#DECLARED} à la création.
      */
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 50)
-    private MaintenanceIncidentStatus status;
+    @Column(name = "incident_status", nullable = false, length = 50)
+    private MaintenanceIncidentStatus incidentStatus;
 
     /**
      * Description libre optionnelle fournie par le déclarant.
@@ -113,6 +126,14 @@ public class MaintenanceIncident extends AuditableEntity {
     private String partnerCode;
 
     /**
+     * Statut de synchronisation technique avec le prestataire.
+     * Vaut {@link PartnerSyncStatus#NOT_SENT} à la création.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "partner_sync_status", nullable = false, length = 30)
+    private PartnerSyncStatus partnerSyncStatus;
+
+    /**
      * Identifiant de suivi attribué par le partenaire lors de la transmission.
      * {@code null} tant que la transmission n'a pas abouti.
      */
@@ -120,12 +141,11 @@ public class MaintenanceIncident extends AuditableEntity {
     private String partnerRequestId;
 
     /**
-     * Statut technique de la transmission vers le prestataire.
-     * Vaut {@link TransmissionStatus#NONE} à la création.
+     * Horodatage de la dernière synchronisation avec le prestataire.
+     * {@code null} si aucune synchronisation n'a encore eu lieu.
      */
-    @Enumerated(EnumType.STRING)
-    @Column(name = "transmission_status", nullable = false, length = 30)
-    private TransmissionStatus transmissionStatus;
+    @Column(name = "last_partner_sync_at")
+    private Instant lastPartnerSyncAt;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -140,30 +160,33 @@ public class MaintenanceIncident extends AuditableEntity {
     }
 
     /**
-     * Factory method — crée un nouvel incident d'équipement à l'état initial {@code DECLARED}.
+     * Factory method — crée un nouvel incident d'équipement à l'état initial.
      *
      * <p>Valeurs initiales imposées :
      * <ul>
-     *   <li>{@code status} = {@link MaintenanceIncidentStatus#DECLARED}</li>
-     *   <li>{@code transmissionStatus} = {@link TransmissionStatus#NONE}</li>
+     *   <li>{@code incidentStatus} = {@link MaintenanceIncidentStatus#DECLARED}</li>
+     *   <li>{@code partnerSyncStatus} = {@link PartnerSyncStatus#NOT_SENT}</li>
      *   <li>{@code partnerCode} = {@code null} (assigné ultérieurement en P2.054)</li>
      *   <li>{@code partnerRequestId} = {@code null} (renseigné après transmission réussie)</li>
+     *   <li>{@code lastPartnerSyncAt} = {@code null} (renseigné après la première synchronisation)</li>
      * </ul>
      *
-     * @param publicId        identifiant public UUID v4 (généré par le service appelant)
-     * @param parkingSiteCode code du site de parking concerné
-     * @param barrierCode     code de l'équipement en panne
-     * @param incidentType    type d'incident
-     * @param severity        niveau de criticité
-     * @param description     description libre optionnelle (peut être {@code null})
-     * @param declaredBy      identifiant de l'utilisateur déclarant
-     * @param declaredAt      horodatage de déclaration
+     * @param publicId            identifiant public UUID v4 (généré par le service appelant)
+     * @param parkingSitePublicId identifiant public UUID du site de parking concerné
+     * @param parkingSiteCode     code métier du site de parking concerné
+     * @param equipmentCode       code de l'équipement en panne
+     * @param incidentType        type d'incident
+     * @param severity            niveau de criticité
+     * @param description         description libre optionnelle (peut être {@code null})
+     * @param declaredBy          identifiant de l'utilisateur déclarant
+     * @param declaredAt          horodatage de déclaration
      * @return une nouvelle instance non encore persistée
      */
     public static MaintenanceIncident create(
             final String publicId,
+            final String parkingSitePublicId,
             final String parkingSiteCode,
-            final String barrierCode,
+            final String equipmentCode,
             final MaintenanceIncidentType incidentType,
             final MaintenanceSeverity severity,
             final String description,
@@ -172,15 +195,16 @@ public class MaintenanceIncident extends AuditableEntity {
 
         final MaintenanceIncident incident = new MaintenanceIncident();
         incident.publicId = publicId;
+        incident.parkingSitePublicId = parkingSitePublicId;
         incident.parkingSiteCode = parkingSiteCode;
-        incident.barrierCode = barrierCode;
+        incident.equipmentCode = equipmentCode;
         incident.incidentType = incidentType;
         incident.severity = severity;
         incident.description = description;
         incident.declaredBy = declaredBy;
         incident.declaredAt = declaredAt;
-        incident.status = MaintenanceIncidentStatus.DECLARED;
-        incident.transmissionStatus = TransmissionStatus.NONE;
+        incident.incidentStatus = MaintenanceIncidentStatus.DECLARED;
+        incident.partnerSyncStatus = PartnerSyncStatus.NOT_SENT;
         return incident;
     }
 
@@ -196,12 +220,16 @@ public class MaintenanceIncident extends AuditableEntity {
         return publicId;
     }
 
+    public String getParkingSitePublicId() {
+        return parkingSitePublicId;
+    }
+
     public String getParkingSiteCode() {
         return parkingSiteCode;
     }
 
-    public String getBarrierCode() {
-        return barrierCode;
+    public String getEquipmentCode() {
+        return equipmentCode;
     }
 
     public MaintenanceIncidentType getIncidentType() {
@@ -212,8 +240,8 @@ public class MaintenanceIncident extends AuditableEntity {
         return severity;
     }
 
-    public MaintenanceIncidentStatus getStatus() {
-        return status;
+    public MaintenanceIncidentStatus getIncidentStatus() {
+        return incidentStatus;
     }
 
     public String getDescription() {
@@ -232,12 +260,16 @@ public class MaintenanceIncident extends AuditableEntity {
         return partnerCode;
     }
 
+    public PartnerSyncStatus getPartnerSyncStatus() {
+        return partnerSyncStatus;
+    }
+
     public String getPartnerRequestId() {
         return partnerRequestId;
     }
 
-    public TransmissionStatus getTransmissionStatus() {
-        return transmissionStatus;
+    public Instant getLastPartnerSyncAt() {
+        return lastPartnerSyncAt;
     }
 
     public Long getVersion() {
@@ -251,10 +283,10 @@ public class MaintenanceIncident extends AuditableEntity {
     /**
      * Met à jour le statut métier de l'incident.
      *
-     * @param status nouveau statut dans le cycle de vie
+     * @param incidentStatus nouveau statut dans le cycle de vie métier
      */
-    public void setStatus(final MaintenanceIncidentStatus status) {
-        this.status = status;
+    public void setIncidentStatus(final MaintenanceIncidentStatus incidentStatus) {
+        this.incidentStatus = incidentStatus;
     }
 
     /**
@@ -267,6 +299,15 @@ public class MaintenanceIncident extends AuditableEntity {
     }
 
     /**
+     * Met à jour le statut de synchronisation technique avec le prestataire.
+     *
+     * @param partnerSyncStatus nouveau statut de synchronisation
+     */
+    public void setPartnerSyncStatus(final PartnerSyncStatus partnerSyncStatus) {
+        this.partnerSyncStatus = partnerSyncStatus;
+    }
+
+    /**
      * Enregistre l'identifiant de suivi attribué par le partenaire après transmission réussie.
      *
      * @param partnerRequestId identifiant partenaire (ex. {@code "AAM-2026-04001"})
@@ -276,12 +317,12 @@ public class MaintenanceIncident extends AuditableEntity {
     }
 
     /**
-     * Met à jour le statut de transmission technique.
+     * Enregistre l'horodatage de la dernière synchronisation avec le prestataire.
      *
-     * @param transmissionStatus nouveau statut de transmission
+     * @param lastPartnerSyncAt horodatage UTC de la dernière synchronisation
      */
-    public void setTransmissionStatus(final TransmissionStatus transmissionStatus) {
-        this.transmissionStatus = transmissionStatus;
+    public void setLastPartnerSyncAt(final Instant lastPartnerSyncAt) {
+        this.lastPartnerSyncAt = lastPartnerSyncAt;
     }
 }
 

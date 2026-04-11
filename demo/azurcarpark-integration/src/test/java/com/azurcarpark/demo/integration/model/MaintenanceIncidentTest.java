@@ -30,8 +30,9 @@ class MaintenanceIncidentTest {
         final MaintenanceIncident incident = buildIncident();
 
         assertThat(incident.getPublicId()).isEqualTo("uuid-incident-001");
+        assertThat(incident.getParkingSitePublicId()).isEqualTo("site-uuid-001");
         assertThat(incident.getParkingSiteCode()).isEqualTo("SITE-NI-01");
-        assertThat(incident.getBarrierCode()).isEqualTo("BARRIER-A3");
+        assertThat(incident.getEquipmentCode()).isEqualTo("EQUIP-A3");
         assertThat(incident.getIncidentType()).isEqualTo(MaintenanceIncidentType.BARRIER_STUCK_OPEN);
         assertThat(incident.getSeverity()).isEqualTo(MaintenanceSeverity.HIGH);
         assertThat(incident.getDeclaredBy()).isEqualTo("manager");
@@ -39,19 +40,19 @@ class MaintenanceIncidentTest {
     }
 
     @Test
-    @DisplayName("create — le statut initial est DECLARED")
-    void create_shouldHaveInitialStatusDeclared() {
+    @DisplayName("create — le statut incident initial est DECLARED")
+    void create_shouldHaveInitialIncidentStatusDeclared() {
         final MaintenanceIncident incident = buildIncident();
 
-        assertThat(incident.getStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
+        assertThat(incident.getIncidentStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
     }
 
     @Test
-    @DisplayName("create — le statut de transmission initial est NONE")
-    void create_shouldHaveInitialTransmissionStatusNone() {
+    @DisplayName("create — le statut de synchronisation partenaire initial est NOT_SENT")
+    void create_shouldHaveInitialPartnerSyncStatusNotSent() {
         final MaintenanceIncident incident = buildIncident();
 
-        assertThat(incident.getTransmissionStatus()).isEqualTo(TransmissionStatus.NONE);
+        assertThat(incident.getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.NOT_SENT);
     }
 
     @Test
@@ -68,6 +69,14 @@ class MaintenanceIncidentTest {
         final MaintenanceIncident incident = buildIncident();
 
         assertThat(incident.getPartnerRequestId()).isNull();
+    }
+
+    @Test
+    @DisplayName("create — lastPartnerSyncAt est null à la création")
+    void create_lastPartnerSyncAtShouldBeNullOnCreation() {
+        final MaintenanceIncident incident = buildIncident();
+
+        assertThat(incident.getLastPartnerSyncAt()).isNull();
     }
 
     @Test
@@ -90,7 +99,7 @@ class MaintenanceIncidentTest {
     @DisplayName("create — la description optionnelle est correctement transmise")
     void create_shouldStoreOptionalDescription() {
         final MaintenanceIncident incident = MaintenanceIncident.create(
-                "uuid-001", "SITE-NI-01", "BARRIER-A3",
+                "uuid-001", "site-uuid-001", "SITE-NI-01", "EQUIP-A3",
                 MaintenanceIncidentType.BARRIER_STUCK_OPEN,
                 MaintenanceSeverity.HIGH,
                 "Barrière bloquée en position ouverte.",
@@ -104,7 +113,7 @@ class MaintenanceIncidentTest {
     @DisplayName("create — la description peut être null")
     void create_descriptionCanBeNull() {
         final MaintenanceIncident incident = MaintenanceIncident.create(
-                "uuid-001", "SITE-NI-01", "BARRIER-A3",
+                "uuid-001", "site-uuid-001", "SITE-NI-01", "EQUIP-C2",
                 MaintenanceIncidentType.SENSOR_FAILURE,
                 MaintenanceSeverity.LOW,
                 null,
@@ -119,13 +128,23 @@ class MaintenanceIncidentTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("setStatus — met à jour le statut métier")
-    void setStatus_shouldUpdateStatus() {
+    @DisplayName("setIncidentStatus — met à jour le statut métier")
+    void setIncidentStatus_shouldUpdateStatus() {
         final MaintenanceIncident incident = buildIncident();
 
-        incident.setStatus(MaintenanceIncidentStatus.TRANSMITTED);
+        incident.setIncidentStatus(MaintenanceIncidentStatus.ACKNOWLEDGED);
 
-        assertThat(incident.getStatus()).isEqualTo(MaintenanceIncidentStatus.TRANSMITTED);
+        assertThat(incident.getIncidentStatus()).isEqualTo(MaintenanceIncidentStatus.ACKNOWLEDGED);
+    }
+
+    @Test
+    @DisplayName("setIncidentStatus — peut atteindre CLOSED")
+    void setIncidentStatus_shouldReachClosed() {
+        final MaintenanceIncident incident = buildIncident();
+
+        incident.setIncidentStatus(MaintenanceIncidentStatus.CLOSED);
+
+        assertThat(incident.getIncidentStatus()).isEqualTo(MaintenanceIncidentStatus.CLOSED);
     }
 
     @Test
@@ -149,26 +168,37 @@ class MaintenanceIncidentTest {
     }
 
     @Test
-    @DisplayName("setTransmissionStatus — met à jour le statut de transmission")
-    void setTransmissionStatus_shouldUpdateTransmissionStatus() {
+    @DisplayName("setPartnerSyncStatus(SENT) — met à jour le statut de synchronisation")
+    void setPartnerSyncStatus_shouldUpdateToSent() {
         final MaintenanceIncident incident = buildIncident();
 
-        incident.setTransmissionStatus(TransmissionStatus.SENT);
+        incident.setPartnerSyncStatus(PartnerSyncStatus.SENT);
 
-        assertThat(incident.getTransmissionStatus()).isEqualTo(TransmissionStatus.SENT);
+        assertThat(incident.getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.SENT);
     }
 
     @Test
-    @DisplayName("setTransmissionStatus(FAILED) — l'incident reste traçable en cas d'échec")
-    void setTransmissionStatus_shouldRemainTraceable_onFailure() {
+    @DisplayName("setPartnerSyncStatus(FAILED) — l'incident reste traçable en cas d'échec")
+    void setPartnerSyncStatus_shouldRemainTraceable_onFailure() {
         final MaintenanceIncident incident = buildIncident();
 
-        incident.setTransmissionStatus(TransmissionStatus.FAILED);
+        incident.setPartnerSyncStatus(PartnerSyncStatus.FAILED);
 
         // L'incident est toujours présent avec son statut initial
-        assertThat(incident.getTransmissionStatus()).isEqualTo(TransmissionStatus.FAILED);
-        assertThat(incident.getStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
+        assertThat(incident.getPartnerSyncStatus()).isEqualTo(PartnerSyncStatus.FAILED);
+        assertThat(incident.getIncidentStatus()).isEqualTo(MaintenanceIncidentStatus.DECLARED);
         assertThat(incident.getPublicId()).isEqualTo("uuid-incident-001");
+    }
+
+    @Test
+    @DisplayName("setLastPartnerSyncAt — enregistre l'horodatage de synchronisation")
+    void setLastPartnerSyncAt_shouldStoreTimestamp() {
+        final MaintenanceIncident incident = buildIncident();
+        final Instant syncAt = Instant.parse("2026-04-10T09:30:00Z");
+
+        incident.setLastPartnerSyncAt(syncAt);
+
+        assertThat(incident.getLastPartnerSyncAt()).isEqualTo(syncAt);
     }
 
     // -------------------------------------------------------------------------
@@ -178,8 +208,9 @@ class MaintenanceIncidentTest {
     private static MaintenanceIncident buildIncident() {
         return MaintenanceIncident.create(
                 "uuid-incident-001",
+                "site-uuid-001",
                 "SITE-NI-01",
-                "BARRIER-A3",
+                "EQUIP-A3",
                 MaintenanceIncidentType.BARRIER_STUCK_OPEN,
                 MaintenanceSeverity.HIGH,
                 null,
