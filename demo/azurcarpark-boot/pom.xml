@@ -126,6 +126,7 @@
                     <url>jdbc:mysql://localhost:3306/azurcarpark?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=Europe/Paris</url>
                     <user>azurcarpark</user>
                     <password>azurcarpark</password>
+                    <cleanDisabled>false</cleanDisabled>
                 </configuration>
                 <dependencies>
                     <dependency>

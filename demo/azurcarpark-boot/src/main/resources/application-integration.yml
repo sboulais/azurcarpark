@@ -53,3 +53,15 @@ info:
     version: 0.0.1-SNAPSHOT
     environment: integration
 
+# Intégration partenaires — environnement d'intégration
+# AAM_PASSWORD injecté par docker-compose (variable d'environnement Docker)
+integration:
+  aam:
+    endpoint-url: https://services.azur-access-maintenance.fr/maintenance/v1
+    username: azurcarpark-int
+    password: ${AAM_PASSWORD}
+    connect-timeout-ms: 5000
+    receive-timeout-ms: 15000
+    max-retries: 3
+    retry-delay-ms: 1000
+

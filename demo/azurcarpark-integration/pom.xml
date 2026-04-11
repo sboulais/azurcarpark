@@ -10,6 +10,11 @@
     </parent>
     <artifactId>azurcarpark-integration</artifactId>
     <description>Ce module gère les intégrations externes, en particulier les services SOAP des partenaires.</description>
+
+    <properties>
+        <cxf.version>4.0.5</cxf.version>
+    </properties>
+
     <dependencies>
         <!-- Types partagés : CorrelationIdHolder, SLF4J -->
         <dependency>
@@ -17,11 +22,106 @@
             <artifactId>azurcarpark-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+
+        <!-- JAX-WS API — annotations des stubs générés (@WebService, @WebFault...) -->
+        <dependency>
+            <groupId>jakarta.xml.ws</groupId>
+            <artifactId>jakarta.xml.ws-api</artifactId>
+            <version>4.0.2</version>
+        </dependency>
+
+        <!-- CXF runtime client JAX-WS — JaxWsProxyFactoryBean, ClientProxy -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-frontend-jaxws</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+        <!-- CXF transport HTTP — HTTPConduit, HTTPClientPolicy, AuthorizationPolicy -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-transports-http</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+        <!-- @ConfigurationProperties / @EnableConfigurationProperties -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <!-- JPA — entités MaintenanceIncident (P2.053) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Implémentation JAXB pour les tests de marshalling / unmarshalling -->
+        <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- LocalValidatorFactoryBean pour @Valid dans les tests de contrôleur standalone -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- SecurityContextHolder dans les tests de service -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Servlet API pour MockMvc standalone -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Génération des stubs Java depuis le WSDL AAM.
+                Commande : ./mvnw generate-sources -pl azurcarpark-integration
+                Package cible : com.azurcarpark.demo.integration.infrastructure.soap.aam.generated
+                Ne JAMAIS modifier manuellement les fichiers du package generated/.
+            -->
+            <plugin>
+                <groupId>org.apache.cxf</groupId>
+                <artifactId>cxf-codegen-plugin</artifactId>
+                <version>${cxf.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-aam-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>wsdl2java</goal>
+                        </goals>
+                        <configuration>
+                            <wsdlOptions>
+                                <wsdlOption>
+                                    <wsdl>${project.basedir}/src/main/resources/wsdl/aam-maintenance.wsdl</wsdl>
+                                    <packagenames>
+                                        <packagename>com.azurcarpark.demo.integration.infrastructure.soap.aam.generated</packagename>
+                                    </packagenames>
+                                    <extraargs>
+                                        <!-- Référence classpath pour éviter un chemin absolu dans @WebServiceClient -->
+                                        <extraarg>-wsdlLocation</extraarg>
+                                        <extraarg>classpath:wsdl/aam-maintenance.wsdl</extraarg>
+                                    </extraargs>
+                                </wsdlOption>
+                            </wsdlOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
