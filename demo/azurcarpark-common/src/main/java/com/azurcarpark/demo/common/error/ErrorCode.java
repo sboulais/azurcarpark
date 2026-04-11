@@ -15,6 +15,7 @@ public enum ErrorCode {
     // --- Ressources absentes ---
     PARKING_NOT_FOUND,
     PARKING_SITE_NOT_FOUND,
+    MAINTENANCE_INCIDENT_NOT_FOUND,
 
     // --- Sécurité ---
     UNAUTHORIZED,

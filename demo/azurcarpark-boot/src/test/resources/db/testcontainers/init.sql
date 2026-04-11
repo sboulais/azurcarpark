@@ -1,9 +1,9 @@
 -- =============================================================================
 -- AzurCarPark — Script d'initialisation Testcontainers
 -- =============================================================================
--- Consolide V1__Create_parking_table.sql, V2__Add_audit_columns_parking.sql
--- et V3__Create_parking_site_table.sql en une seule passe exécutée au démarrage
--- du conteneur MySQL (avant Spring Boot).
+-- Consolide V1__Create_parking_table.sql, V2__Add_audit_columns_parking.sql,
+-- V3__Create_parking_site_table.sql et V4__Create_maintenance_incident_table.sql
+-- en une seule passe exécutée au démarrage du conteneur MySQL (avant Spring Boot).
 --
 -- Flyway est désactivé dans le profil "test" (application-test.yml) : le schéma
 -- est entièrement géré ici pour les tests d'intégration Testcontainers.
@@ -53,3 +53,27 @@ CREATE TABLE parking_site
     CONSTRAINT uk_parking_site_code UNIQUE (code)
 );
 
+-- V4__Create_maintenance_incident_table.sql — P2.053
+CREATE TABLE maintenance_incident
+(
+    id                  BIGINT       NOT NULL AUTO_INCREMENT,
+    public_id           CHAR(36)     NOT NULL,
+    parking_site_code   VARCHAR(50)  NOT NULL,
+    barrier_code        VARCHAR(100) NOT NULL,
+    incident_type       VARCHAR(50)  NOT NULL,
+    severity            VARCHAR(20)  NOT NULL,
+    status              VARCHAR(50)  NOT NULL DEFAULT 'DECLARED',
+    description         VARCHAR(500) NULL,
+    declared_by         VARCHAR(100) NOT NULL,
+    declared_at         TIMESTAMP    NOT NULL,
+    partner_code        VARCHAR(50)  NULL,
+    partner_request_id  VARCHAR(100) NULL,
+    transmission_status VARCHAR(30)  NOT NULL DEFAULT 'NONE',
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by          VARCHAR(100) NOT NULL DEFAULT 'system',
+    updated_by          VARCHAR(100) NOT NULL DEFAULT 'system',
+    version             BIGINT       NOT NULL DEFAULT 0,
+    CONSTRAINT pk_maintenance_incident PRIMARY KEY (id),
+    CONSTRAINT uk_maintenance_incident_public_id UNIQUE (public_id)
+);
