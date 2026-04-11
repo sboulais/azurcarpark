@@ -883,3 +883,60 @@ Les noms d'enum internes sont **identiques** aux valeurs SOAP — la conversion 
 
 - `docs/partner-soap-client.md` — architecture, propriétés, authentification, timeouts, retry, gestion des faults, tests, limites V1.
 
+---
+
+## Déclaration d'incident et transmission partenaire (P2.054)
+
+**Implémenté** dans `azurcarpark-integration`.
+
+### Objectif
+
+Premier cas d'usage métier complet : déclarer un incident d'équipement via REST, persister localement, affecter un prestataire et transmettre via `PartnerMaintenancePort`.
+
+### Endpoint REST
+
+| Méthode | Chemin | Rôles | Réponse |
+|---|---|---|---|
+| `POST` | `/api/v1/maintenance-incidents` | `MANAGER`, `ADMIN` | `201 Created` + `MaintenanceIncidentResponse` + `Location` |
+
+> **Règle de traçabilité** : un échec de transmission SOAP retourne toujours `201 Created` avec `partnerSyncStatus = FAILED` — l'incident est conservé pour rejeu (P2.045).
+
+### Structure ajoutée dans `azurcarpark-integration`
+
+```text
+com.azurcarpark.demo.integration
+├── service/
+│   ├── PartnerAssignmentPolicy          — interface : assignPartner(siteCode, equipmentCode) → partnerCode
+│   ├── DefaultPartnerAssignmentPolicy   — @Component : retourne "AAM" (extensible par @Primary)
+│   ├── MaintenanceIncidentDeclarationService — @Service @Transactional : orchestration complète
+│   └── MaintenanceIncidentMapper        — (package-private) : MaintenanceIncident → MaintenanceIncidentResponse
+└── web/
+    ├── MaintenanceIncidentController    — @RestController POST /api/v1/maintenance-incidents
+    └── dto/
+        ├── DeclareMaintenanceIncidentRequest  — record @Valid (P2.054)
+        └── MaintenanceIncidentResponse        — record immuable (P2.054)
+```
+
+### Règles métier clés
+
+- **Détection de doublon** : `findByParkingSiteCodeAndEquipmentCodeAndIncidentStatusIn` avec statuts ouverts (`DECLARED`, `ACKNOWLEDGED`, `IN_PROGRESS`) → `BusinessConflictException(MAINTENANCE_INCIDENT_DUPLICATE_OPEN)`.
+- **Politique d'affectation** : `PartnerAssignmentPolicy.assignPartner()` — V1 = AAM systématiquement. Ajouter une implémentation `@Primary` pour de nouveaux prestataires.
+- **Persistance avant transmission** : l'incident est `save()` avant l'appel SOAP. En cas d'échec, `partnerSyncStatus = FAILED` est persisté sans propagation de l'exception.
+- **Deux events d'audit** : `ENTITY_CREATED` (domaine INTEGRATION) + `PARTNER_SYNC / TRANSMIT / SUCCESS|FAILURE`.
+
+### Code d'erreur ajouté dans `ErrorCode`
+
+`MAINTENANCE_INCIDENT_DUPLICATE_OPEN` — HTTP 409 — incident ouvert déjà existant sur le même équipement.
+
+### Tests (14 tests, 0 échec — P2.054)
+
+| Classe de test | Package | Nb tests |
+|---|---|---|
+| `MaintenanceIncidentDeclarationServiceTest` | `service/` | 8 |
+| `MaintenanceIncidentControllerTest` | `web/` | 6 |
+
+`MaintenanceIncidentDeclarationServiceTest` : même pattern que `ParkingSiteServiceTest` — `@MockitoSettings(LENIENT)` + `SecurityContextHolder` simulé + `throws Exception` sur les méthodes qui `verify(partnerPort, never()).createMaintenanceRequest(any())`.
+
+### Documentation
+
+- `docs/examples/maintenance-incident-endpoints.md` — contrat HTTP, exemples JSON, valeurs d'enum, règles métier.

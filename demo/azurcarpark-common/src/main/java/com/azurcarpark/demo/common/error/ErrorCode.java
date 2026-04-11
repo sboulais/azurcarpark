@@ -11,6 +11,7 @@ public enum ErrorCode {
     // --- Conflits métier ---
     PARKING_CODE_ALREADY_EXISTS,
     PARKING_SITE_CODE_ALREADY_EXISTS,
+    MAINTENANCE_INCIDENT_DUPLICATE_OPEN,
 
     // --- Ressources absentes ---
     PARKING_NOT_FOUND,

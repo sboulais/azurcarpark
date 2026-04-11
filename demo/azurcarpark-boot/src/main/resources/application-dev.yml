@@ -38,7 +38,7 @@ info:
 # Intégration partenaires — profil dev (stub ou endpoint de test AAM)
 integration:
   aam:
-    endpoint-url: https://services.azur-access-maintenance.fr/maintenance/v1
+    endpoint-url: http://localhost:8088/mockAamMaintenanceBinding
     username: azurcarpark-dev
     password: ${AAM_PASSWORD:secret-dev}
     connect-timeout-ms: 5000
